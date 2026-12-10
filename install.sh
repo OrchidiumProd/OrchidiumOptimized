@@ -93,9 +93,17 @@ if [ "$MODE" = "uninstall" ]; then
   if [ -f "$CLAUDE_DIR/settings.json" ]; then
     backup "$CLAUDE_DIR/settings.json"
     if [ -z "$DRY" ]; then
-      added='[]'; [ -f "$CLAUDE_DIR/.o2-added-keys" ] && added="$(cat "$CLAUDE_DIR/.o2-added-keys")"
-      strip_o2_hooks "$CLAUDE_DIR/settings.json" | jq --argjson k "$added" 'reduce $k[] as $key (.; del(.[$key]))' > "$CLAUDE_DIR/settings.json.tmp" \
-        && mv "$CLAUDE_DIR/settings.json.tmp" "$CLAUDE_DIR/settings.json"
+      added='{}'; jq -e . "$CLAUDE_DIR/.o2-added-keys" >/dev/null 2>&1 && added="$(cat "$CLAUDE_DIR/.o2-added-keys")"
+      # remove a key O2 added only if it still holds the value O2 set (v1.1 stored a bare list of keys)
+      strip_o2_hooks "$CLAUDE_DIR/settings.json" | jq --argjson k "$added" '
+        (if ($k | type) == "array" then ($k | map({key: ., value: null}) | from_entries) else $k end) as $k
+        | reduce ($k | to_entries[]) as $e (.;
+            if has($e.key) and ($e.value == null and $e.key != "statusLine" or .[$e.key] == $e.value)
+            then del(.[$e.key]) else . end)' > "$CLAUDE_DIR/settings.json.tmp" \
+        && mv "$CLAUDE_DIR/settings.json.tmp" "$CLAUDE_DIR/settings.json" \
+        || { rm -f "$CLAUDE_DIR/settings.json.tmp"
+             echo "O2: could not update $CLAUDE_DIR/settings.json (is it valid JSON?). Its O2 hooks still point at $DEST, so O2 was left in place. Fix the file and re-run --uninstall." >&2
+             exit 1; }
       rm -f "$CLAUDE_DIR/.o2-added-keys"
     fi
   fi
@@ -107,10 +115,15 @@ fi
 
 # fail before writing anything if the user's settings.json can't be merged
 if [ -f "$CLAUDE_DIR/settings.json" ] && [ -s "$CLAUDE_DIR/settings.json" ] \
-   && ! jq -e 'type == "object"' "$CLAUDE_DIR/settings.json" >/dev/null 2>&1; then
-  echo "O2: $CLAUDE_DIR/settings.json is not a valid JSON object. Fix it (or move it away) and re-run; nothing was changed." >&2
+   && ! jq -e 'type == "object"
+       and ((.permissions // {}) | type == "object")
+       and ((.permissions.deny // []) | type == "array")
+       and ((.hooks // {}) | type == "object" and all(.[]; type == "array"))
+       and ((.statusLine // {}) | type == "object")' "$CLAUDE_DIR/settings.json" >/dev/null 2>&1; then
+  echo "O2: $CLAUDE_DIR/settings.json is not valid JSON or has an unexpected shape (permissions.deny must be a list, hooks an object of lists, statusLine an object). Fix it (or move it away) and re-run; nothing was changed." >&2
   exit 1
 fi
+upgrading=""; grep -qF "$MARK_START" "$CLAUDE_DIR/CLAUDE.md" 2>/dev/null && upgrading=1
 
 log "installing from $SRC into $CLAUDE_DIR"
 remove_marked_items keep  # drop O2 skills/agents that this version no longer ships
@@ -178,9 +191,16 @@ merged="$(jq -n --argjson cur "$current" --argjson o2 "$o2_settings" '
   | if has("$schema") then . else .["$schema"] = $o2["$schema"] end')"
 if [ -n "$DRY" ]; then echo "[dry-run] would write settings.json:"; echo "$merged"; else
   echo "$merged" > "$CLAUDE_DIR/settings.json"
-  # remember which top-level keys O2 added, so --uninstall can remove exactly those
-  if [ ! -f "$CLAUDE_DIR/.o2-added-keys" ]; then
-    jq -n --argjson cur "$current" '["statusLine","autoMemoryEnabled","$schema"] | map(select(. as $k | $cur | has($k) | not))' > "$CLAUDE_DIR/.o2-added-keys"
+  # remember the top-level keys O2 added and their values, so --uninstall removes them only if
+  # unchanged. On an upgrade from a version that kept no record, keys equal to O2's value count.
+  rec="$CLAUDE_DIR/.o2-added-keys"
+  if jq -e 'type == "array"' "$rec" >/dev/null 2>&1; then # v1.1 record: exactly those keys
+    jq --argjson new "$merged" 'map(select(. as $k | $new | has($k))) | map({key: ., value: $new[.]}) | from_entries' "$rec" > "$rec.tmp" && mv "$rec.tmp" "$rec"
+  elif ! jq -e 'type == "object"' "$rec" >/dev/null 2>&1; then
+    jq -n --argjson cur "$current" --argjson new "$merged" --arg up "$upgrading" '
+      ["statusLine","autoMemoryEnabled","$schema"]
+      | map(select(. as $k | ($cur | has($k) | not) or ($up != "" and $cur[$k] == $new[$k])))
+      | map({key: ., value: $new[.]}) | from_entries' > "$rec"
   fi
 fi
 log "settings.json merged"

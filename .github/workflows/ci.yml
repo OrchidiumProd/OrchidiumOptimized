@@ -38,10 +38,15 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           base="origin/${{ github.base_ref }}"
-          if git diff --quiet "$base"...HEAD -- CLAUDE.md .claude hooks .claude-plugin; then exit 0; fi
+          # only what the plugin ships; .claude/memory and .claude/settings.json are not part of it
+          if git diff --quiet "$base"...HEAD -- CLAUDE.md .claude/rules .claude/skills .claude/agents hooks .claude-plugin; then exit 0; fi
           old="$(git show "$base":.claude-plugin/plugin.json | jq -r .version)"
           new="$(jq -r .version .claude-plugin/plugin.json)"
           if [ "$old" = "$new" ]; then
             echo "Plugin files changed but .claude-plugin/plugin.json version is still $new: bump it."
+            exit 1
+          fi
+          if [ "$(printf '%s\n%s\n' "$old" "$new" | sort -V | tail -1)" != "$new" ]; then
+            echo "Plugin version went backwards: $old -> $new."
             exit 1
           fi

@@ -28,16 +28,19 @@ decide() {
   exit 0
 }
 
-# is_secret_path <path>: true if the path looks like a secret file.
+# is_secret_path <path>: true if the path looks like a secret file (case-insensitive,
+# since macOS and Windows file systems are).
 is_secret_path() {
-  local path="$1" name
+  local path name
+  path="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
   name="${path##*/}"
   case "$name" in
-    .env.example|.env.sample|.env.template|.env.dist|*.example|*.sample|*.pub|known_hosts) return 1 ;;
+    .env.example|.env.sample|.env.template|.env.dist|*.example|*.sample|*.pub|known_hosts|known_hosts.old|authorized_keys) return 1 ;;
     .env|.env.*|*.pem|*.key|*.p12|*.pfx|*.keystore|*.jks) return 0 ;;
     id_rsa|id_dsa|id_ecdsa|id_ed25519|credentials|credentials.json|.netrc|.pgpass|.npmrc|.pypirc) return 0 ;;
   esac
   case "$path" in
+    */.ssh/config|.ssh/config) return 1 ;;
     */.aws/credentials|*/.ssh/*|.ssh/*|*/.gnupg/*) return 0 ;;
   esac
   return 1
