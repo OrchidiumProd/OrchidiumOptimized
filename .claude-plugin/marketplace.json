@@ -1,0 +1,12 @@
+{
+  "name": "orchidium",
+  "owner": { "name": "OrchidiumProd", "url": "https://github.com/OrchidiumProd" },
+  "metadata": { "description": "OrchidiumProd's Claude Code plugins" },
+  "plugins": [
+    {
+      "name": "o2",
+      "source": "./",
+      "description": "O2 — OrchidiumOptimized: lean workflow skills, cost-aware subagents, safety and context hooks."
+    }
+  ]
+}

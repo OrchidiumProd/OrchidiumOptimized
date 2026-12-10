@@ -1,0 +1,29 @@
+{
+  "name": "o2",
+  "displayName": "O2 — OrchidiumOptimized",
+  "version": "1.0.0",
+  "description": "Lean Claude Code operating config: workflow skills (clarify, plan, tdd, root-cause, prove-done, handoff, memory), cost-aware subagents, safety and context hooks.",
+  "author": {
+    "name": "OrchidiumProd",
+    "url": "https://github.com/OrchidiumProd"
+  },
+  "repository": "https://github.com/OrchidiumProd/OrchidiumOptimized",
+  "keywords": [
+    "workflow",
+    "context",
+    "memory",
+    "subagents",
+    "hooks"
+  ],
+  "skills": [
+    "./.claude/skills/"
+  ],
+  "agents": [
+    "./.claude/agents/scout.md",
+    "./.claude/agents/researcher.md",
+    "./.claude/agents/test-runner.md",
+    "./.claude/agents/reviewer.md",
+    "./.claude/agents/implementer.md",
+    "./.claude/agents/doc-writer.md"
+  ]
+}
