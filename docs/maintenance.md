@@ -33,3 +33,12 @@ pour le faire en local :
 - Mesurer ce qui est toujours chargé : `wc -l CLAUDE.md .claude/rules/*.md`.
 - Incrémenter `version` dans `.claude-plugin/plugin.json` dès qu'un fichier du plugin change
   (la CI le vérifie), sinon les installations plugin ne se mettent pas à jour.
+
+## Faire évoluer O2 à partir de l'usage
+
+- Dans chaque projet, `prove-done` note les frictions avec O2 dans `.claude/memory/o2-feedback.md`
+  (une ligne datée : ce qui a gêné ou manqué, et le changement suggéré).
+- Pour une nouvelle version, rassemble ces fichiers, regroupe les retours qui reviennent, et
+  traite-les dans une PR sur ce repo (en montant la version de `plugin.json`, la CI le vérifie).
+- Dans un projet, `self-check` (« est-ce qu'O2 est bien actif ? ») dit ce qui est réellement
+  chargé : utile avant de conclure qu'une consigne ne marche pas.

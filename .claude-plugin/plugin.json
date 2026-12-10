@@ -2,6 +2,7 @@
   "name": "o2",
   "displayName": "O2 — OrchidiumOptimized",
   "version": "1.1.0",
+  "license": "MIT",
   "description": "Lean Claude Code operating config: workflow skills (clarify, plan, tdd, root-cause, prove-done, handoff, memory), cost-aware subagents, safety and context hooks.",
   "author": {
     "name": "OrchidiumProd",

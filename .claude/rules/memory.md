@@ -12,8 +12,11 @@ Store each fact at the cheapest level that makes it available when needed.
    (`CLAUDE_CODE_REMOTE` set) uncommitted files are lost: commit it on the working branch.
 4. Project instructions/memory of a Claude Projects workspace: rules across threads (set by the user).
 
-Also present, managed automatically: the `reviewer` agent's notes in `.claude/agent-memory/`,
-and Claude Code's local auto memory (machine-only, absent in cloud sessions).
+Claude Code's own auto memory also exists, but it is machine-local and absent in cloud sessions:
+don't rely on it for anything the project needs.
+
+Friction with O2 itself (an instruction that hindered, was missing or was wrong) goes in
+`.claude/memory/o2-feedback.md`, one dated line each, not in MEMORY.md.
 
 Remember things the code can't tell: corrections the user had to repeat, decisions and their
 reasons, environment quirks. Never store secrets, and don't duplicate what CLAUDE.md or the

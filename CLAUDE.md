@@ -46,10 +46,10 @@ or "improvements" outside the task's scope.
 
 ## O2 toolbox
 
-Skills: `clarify` (frame a fuzzy request) · `write-plan` · `execute-plan` · `tdd` ·
-`root-cause` (debugging) · `prove-done` (evidence before "done") · `finish-branch` ·
-`handoff` / `pickup` (session handover) · `remember` (durable project memory) ·
-`context-audit` (config cost, project CLAUDE.md bootstrap).
+Skills: `clarify` (frame a fuzzy request) · `write-plan` · `tdd` · `root-cause` (debugging) ·
+`prove-done` (evidence before "done") · `handoff` / `pickup` (session handover) ·
+`remember` (durable project memory) · `self-check` (is O2 loaded?). The user starts these by typing them, so suggest them
+when they fit: `/execute-plan <plan>`, `/finish-branch`, `/context-audit`.
 
 Agents: `scout` (cheap code search) · `researcher` (web/docs) · `test-runner` (runs checks,
 returns failures only) · `reviewer` (independent review) · `implementer` (one plan step) ·

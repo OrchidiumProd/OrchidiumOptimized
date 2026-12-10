@@ -43,6 +43,25 @@ ok "settings restored (deny rules aside)" '[ "$(jq -S "del(.permissions)" "$C/se
 ok "O2 skills removed, user skill kept" '[ ! -e "$C/skills/handoff" ] && [ -d "$C/skills/clarify" ]'
 ok "O2 dir removed" '[ ! -e "$C/o2" ]'
 
+# stale O2 skill from an older version is removed on reinstall; user items untouched
+mkdir -p "$C/skills/old-o2-skill" && touch "$C/skills/old-o2-skill/.o2"
+printf -- '---\nname: gone\ndescription: x\n---\n<!-- o2-managed -->\n' > "$C/agents/gone.md"
+HOME="$H" "$ROOT/install.sh" >/dev/null 2>&1
+ok "stale O2 skill removed" '[ ! -e "$C/skills/old-o2-skill" ]'
+ok "stale O2 agent removed" '[ ! -e "$C/agents/gone.md" ]'
+ok "user skill still kept" '[ -d "$C/skills/clarify" ]'
+HOME="$H" "$ROOT/install.sh" --uninstall >/dev/null 2>&1
+
+# invalid settings.json: abort before writing anything
+H2="$base/h2"; mkdir -p "$H2/.claude"; printf '{ not json' > "$H2/.claude/settings.json"
+HOME="$H2" "$ROOT/install.sh" >/dev/null 2>&1; rc=$?
+ok "invalid settings.json aborts" '[ $rc -ne 0 ]'
+ok "nothing written on abort" '[ ! -e "$H2/.claude/CLAUDE.md" ] && [ ! -e "$H2/.claude/o2" ] && [ ! -e "$H2/.claude/skills" ]'
+# empty settings.json is treated as {}
+H3="$base/h3"; mkdir -p "$H3/.claude"; : > "$H3/.claude/settings.json"
+HOME="$H3" "$ROOT/install.sh" >/dev/null 2>&1; rc=$?
+ok "empty settings.json installs" '[ $rc -eq 0 ] && jq -e ".hooks.PreToolUse" "$H3/.claude/settings.json" >/dev/null'
+
 rm -rf "$base"
 echo "install: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

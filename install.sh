@@ -18,7 +18,7 @@ set -euo pipefail
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 DEST="$CLAUDE_DIR/o2"
-BACKUP="$CLAUDE_DIR/o2-backup-$(date +%Y%m%d-%H%M%S)"
+BACKUP="$CLAUDE_DIR/o2-backup-$(date +%Y%m%d-%H%M%S)-$$"
 MARK_START="<!-- O2:start (managed by OrchidiumOptimized install.sh) -->"
 MARK_END="<!-- O2:end -->"
 MODE="install"
@@ -56,6 +56,22 @@ strip_block() { # remove the O2 block (and the blank lines it leaves at the end)
 # shellcheck disable=SC2088 # a literal ~ is intended: Claude Code expands it in imports
 if [ "${DEST#"$HOME"/}" != "$DEST" ]; then REF="~/${DEST#"$HOME"/}"; else REF="$DEST"; fi
 
+remove_marked_items() { # remove O2-installed skills/agents; with "keep", only those not in this version
+  local d name
+  for d in "$CLAUDE_DIR"/skills/*/; do
+    [ -f "$d.o2" ] || continue
+    name="$(basename "$d")"
+    if [ -n "$1" ] && [ -d "$SRC/.claude/skills/$name" ]; then continue; fi
+    run rm -rf "$d"
+  done
+  for d in "$CLAUDE_DIR"/agents/*.md; do
+    grep -q "^<!-- o2-managed -->" "$d" 2>/dev/null || continue
+    name="$(basename "$d")"
+    if [ -n "$1" ] && [ -f "$SRC/.claude/agents/$name" ]; then continue; fi
+    run rm -f "$d"
+  done
+}
+
 strip_o2_hooks() { # remove O2's own entries (commands under $DEST) from a settings file
   jq --arg d "$DEST" '
     def o2: (. // "") as $c | ($c | startswith("\"" + $d + "\"/")) or ($c | startswith($d + "/"));
@@ -83,14 +99,21 @@ if [ "$MODE" = "uninstall" ]; then
       rm -f "$CLAUDE_DIR/.o2-added-keys"
     fi
   fi
-  for s in $(skills); do [ -f "$CLAUDE_DIR/skills/$s/.o2" ] && run rm -rf "$CLAUDE_DIR/skills/$s"; done
-  for a in $(agents); do grep -q "^<!-- o2-managed -->" "$CLAUDE_DIR/agents/$a" 2>/dev/null && run rm -f "$CLAUDE_DIR/agents/$a"; done
+  remove_marked_items ""
   run rm -rf "$DEST"
   log "done. Permission deny rules were left in settings.json; backups in $BACKUP (if any)."
   exit 0
 fi
 
+# fail before writing anything if the user's settings.json can't be merged
+if [ -f "$CLAUDE_DIR/settings.json" ] && [ -s "$CLAUDE_DIR/settings.json" ] \
+   && ! jq -e 'type == "object"' "$CLAUDE_DIR/settings.json" >/dev/null 2>&1; then
+  echo "O2: $CLAUDE_DIR/settings.json is not a valid JSON object. Fix it (or move it away) and re-run; nothing was changed." >&2
+  exit 1
+fi
+
 log "installing from $SRC into $CLAUDE_DIR"
+remove_marked_items keep  # drop O2 skills/agents that this version no longer ships
 run mkdir -p "$CLAUDE_DIR/skills" "$CLAUDE_DIR/agents"
 
 # 1. copy the repo
@@ -141,7 +164,7 @@ log "skills and agents copied"
 o2_settings="$(jq --arg d "$DEST" 'walk(if type == "string" and startswith("~/.claude/o2/") then "\"" + $d + "\"/" + ltrimstr("~/.claude/o2/") else . end)' "$SRC/settings/settings.user.json")"
 if [ -f "$CLAUDE_DIR/settings.json" ]; then
   backup "$CLAUDE_DIR/settings.json"
-  current="$(strip_o2_hooks "$CLAUDE_DIR/settings.json")"
+  if [ -s "$CLAUDE_DIR/settings.json" ]; then current="$(strip_o2_hooks "$CLAUDE_DIR/settings.json")"; else current='{}'; fi
 else
   current='{}'
 fi

@@ -1,7 +1,7 @@
 # O2 — OrchidiumOptimized
 
 **O2 est une configuration Claude Code prête à l'emploi** : une méthode de travail (CLAUDE.md),
-11 skills, 6 sous-agents et 6 hooks, pensés pour que Claude travaille mieux en dépensant moins
+12 skills, 6 sous-agents et 6 hooks, pensés pour que Claude travaille mieux en dépensant moins
 de contexte et de tokens.
 
 Il suffit d'ajouter ce repo à un Projet Claude Code (ou de l'installer comme plugin) pour que
@@ -113,8 +113,10 @@ git clone https://github.com/OrchidiumProd/OrchidiumOptimized ~/src/o2
 
 Le script copie O2 dans `~/.claude/o2`, ajoute un bloc d'import à `~/.claude/CLAUDE.md` (ton
 contenu est conservé), copie skills et agents, et fusionne hooks, statusline et règles `deny`
-dans `~/.claude/settings.json`. Tout ce qu'il modifie est sauvegardé dans
-`~/.claude/o2-backup-<date>/`. Il est rejouable sans risque pour mettre à jour. Il nécessite `jq`.
+dans `~/.claude/settings.json`. Avant de les modifier, il sauvegarde `CLAUDE.md` et
+`settings.json` dans `~/.claude/o2-backup-<date>/`. Le dossier `~/.claude/o2` lui-même est
+remplacé à chaque installation, sans sauvegarde : pour personnaliser O2, modifie ton clone et
+relance le script. Il est rejouable pour mettre à jour. Il nécessite `jq`.
 
 Il peut aussi servir de **script de setup d'un environnement cloud**
 (claude.ai/code > environnement > Setup script) :
@@ -213,8 +215,9 @@ Un exemple détaillé : [docs/workflow-exemple.md](docs/workflow-exemple.md).
 ### Skills
 
 « Auto » = Claude peut le déclencher seul quand c'est pertinent. « Manuel » = seulement quand tu
-tapes `/nom` (ces skills ont des effets de bord ou sont rarement utiles, et ne coûtent rien tant
-que tu ne les appelles pas).
+tapes `/nom` : ces skills ont des effets de bord ou servent rarement, et ne coûtent rien tant que
+tu ne les appelles pas. Claude ne les voit pas, mais le CLAUDE.md lui dit de te les proposer au
+bon moment.
 
 | Skill | À quoi il sert | Invocation | Exemple de demande |
 | --- | --- | --- | --- |
@@ -225,9 +228,10 @@ que tu ne les appelles pas).
 | `root-cause` | Débogage méthodique : reproduire, isoler, prouver | Auto | « Ce test échoue de temps en temps » |
 | `prove-done` | Ne dire « fini » qu'avec des preuves | Auto | (se déclenche avant de conclure) |
 | `finish-branch` | Vérifier, commiter, rédiger la PR, nettoyer | Manuel | `/finish-branch main` |
-| `handoff` | Écrire `HANDOFF.md` pour reprendre plus tard | Manuel | `/handoff` |
+| `handoff` | Écrire `HANDOFF.md` pour reprendre plus tard | Auto | `/handoff`, ou « on s'arrête là pour aujourd'hui » |
 | `pickup` | Reprendre depuis `HANDOFF.md`, la mémoire et git | Auto | « On reprend où on en était » |
 | `remember` | Enregistrer un apprentissage durable dans `.claude/memory/` | Auto | « Retiens qu'on utilise pnpm » |
+| `self-check` | Vérifier ce qui est vraiment chargé (règles, skills, agents, hooks) et ce qui manque | Auto | « Est-ce qu'O2 est bien actif ? » |
 | `context-audit` | Mesurer ce que coûte la config et proposer des coupes ; créer un CLAUDE.md projet | Manuel | `/context-audit` ou `/context-audit init` |
 
 ### Sous-agents
@@ -237,7 +241,7 @@ que tu ne les appelles pas).
 | `scout` | Haiku | Lecture seule | Trouver où est défini ou utilisé quelque chose ; renvoie une carte `fichier:ligne` |
 | `researcher` | Sonnet | Web + lecture | Recherche dans la doc et sur le web, réponse sourcée et datée |
 | `test-runner` | Haiku | Bash + lecture | Lancer tests, builds, lint ; ne renvoie que les échecs condensés |
-| `reviewer` | Celui de la session | Lecture + Bash, mémoire du projet | Relecture indépendante contre la spec : bugs, sécurité, tests ; pas de style |
+| `reviewer` | Celui de la session | Lecture + Bash (sans Edit ni Write), lit `.claude/memory/` | Relecture indépendante contre la spec : bugs, sécurité, tests ; pas de style |
 | `implementer` | Sonnet | Édition + Bash | Réaliser une étape de plan bien définie |
 | `doc-writer` | Sonnet | Édition limitée aux docs | README, changelog, docstrings à partir du diff |
 
@@ -261,6 +265,10 @@ va bien. Ils sont couverts par des tests ([tests/](tests/)) lancés par la CI à
 En mode Projet, aucun de ces hooks ne tourne : le CLAUDE.md demande alors à Claude de ne pas lire
 les fichiers secrets, mais c'est une consigne, pas une garantie.
 
+Les hooks déclarés dans le `.claude/settings.json` d'un repo ne se chargent que si la session
+démarre à la racine de ce repo. Ajouté comme second repo d'un Projet, ou ouvert depuis un dossier
+parent, O2 n'apporte donc pas ses hooks : pour les avoir partout, passe par le mode B ou C.
+
 ## 6. La mémoire
 
 Claude ne se souvient de rien d'une session à l'autre, sauf de ce qui est écrit quelque part.
@@ -271,11 +279,11 @@ O2 range chaque information au niveau le moins cher qui la rend disponible au bo
 | Règles permanentes | `CLAUDE.md` du projet | Chaque session | Commandes de test/build, pièges, décisions non visibles dans le code |
 | Mémoire durable | `.claude/memory/` du projet (versionnée) | Index au démarrage : par le hook en modes B et C, par le pointeur du CLAUDE.md projet en mode Projet ; détails à la demande | Apprentissages, corrections répétées, préférences |
 | Passation | `HANDOFF.md` à la racine du projet | Par `pickup` (et signalé par le hook de démarrage en modes B et C) | L'état d'une tâche en cours. En local, non commité ; en cloud, commité sur la branche de travail, sinon il disparaît avec la session |
+| Retours sur O2 | `.claude/memory/o2-feedback.md` du projet | Jamais automatiquement : tu le lis quand tu fais évoluer O2 | Une ligne datée chaque fois qu'une consigne O2 a gêné, manqué ou s'est trompée (écrite par `prove-done` en fin de tâche) |
 | Mémoire du Projet | Réglages du Projet claude.ai | Chaque thread du Projet | Règles communes à tous tes threads |
 
-S'y ajoutent deux mémoires gérées automatiquement : les notes de l'agent `reviewer` dans
-`.claude/agent-memory/reviewer/` (pièges récurrents du repo, versionnables), et la mémoire auto
-locale de Claude Code (activée par `install.sh`).
+La mémoire auto de Claude Code (activée par `install.sh`) existe aussi, mais elle reste sur la
+machine : elle ne remplace pas `.claude/memory/`.
 
 Pourquoi une mémoire versionnée dans le repo ? La « mémoire auto » de Claude Code est stockée
 sur la machine (`~/.claude/projects/…`) : elle **n'existe pas dans les sessions cloud** et n'est
@@ -287,6 +295,8 @@ Bonnes pratiques :
 - Une règle que chaque session doit connaître (une commande, une contrainte forte) → une ligne
   dans le CLAUDE.md du projet.
 - Jamais de secret ni de donnée personnelle en mémoire.
+- Pour améliorer O2, rassemble les `o2-feedback.md` de tes projets : c'est la liste des
+  frictions réelles, à traiter dans une PR sur ce repo.
 
 ## 7. Contexte et tokens au quotidien
 
@@ -393,3 +403,5 @@ communauté :
 - [Writing a good CLAUDE.md](https://www.humanlayer.dev/blog/writing-a-good-claude-md) (HumanLayer)
 
 Structure du repo et contribution : [docs/maintenance.md](docs/maintenance.md).
+
+Licence : [MIT](LICENSE).

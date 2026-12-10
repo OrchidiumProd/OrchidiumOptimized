@@ -51,6 +51,7 @@ check_git() { # args after git
         case "$a" in
           --force-with-lease*|--force-if-includes) lease=1 ;;
           --force|-f) force=1 ;;
+          --mirror) ask_reason="O2 guard: git push --mirror overwrites and deletes remote refs. Confirm it is intended." ;;
           -*) [[ "$a" =~ ^-[a-zA-Z]*f ]] && force=1 ;;
           +*) force=1; a="${a#+}" ;;
         esac
@@ -72,7 +73,7 @@ check_git() { # args after git
       local saw_dd=""
       for a in "${rest[@]}"; do
         [ "$a" = "--" ] && { saw_dd=1; continue; }
-        if [ -n "$saw_dd" ] && [ "$a" = "." ]; then ask_reason="O2 guard: this discards all uncommitted changes. Confirm it is intended."; fi
+        if { [ -n "$saw_dd" ] || [ "$sub" = "checkout" ]; } && [ "$a" = "." ]; then ask_reason="O2 guard: this discards all uncommitted changes. Confirm it is intended."; fi
       done
       [ "$sub" = "restore" ] && [ "${rest[*]:-}" = "." ] && ask_reason="O2 guard: this discards all uncommitted changes. Confirm it is intended." ;;
   esac
@@ -105,6 +106,14 @@ check_segment() {
       done ;;
     eval) check_segment "${words[*]:1}"; return ;;
     rm) check_rm "${words[@]:1}" ;;
+    find)
+      case " ${words[*]} " in *" -delete "*|*" -exec rm "*|*" -execdir rm "*)
+        for w in "${words[@]:1}"; do
+          case "$w" in -*) break ;; esac
+          w="${w%/}"; [ -z "$w" ] && w="/"
+          case "$DANGER_TARGETS" in *" $w "*) decide deny "O2 guard: find with deletion over '$w' is blocked. Target a specific directory." ;; esac
+        done ;;
+      esac ;;
     git) check_git "${words[@]:1}" ;;
   esac
   case "$READERS" in *" $prog "*)

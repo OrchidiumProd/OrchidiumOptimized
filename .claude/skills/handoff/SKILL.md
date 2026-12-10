@@ -1,7 +1,6 @@
 ---
 name: handoff
-description: Write HANDOFF.md capturing the state of the current task, so work can resume after /clear, compaction, or in a new session.
-disable-model-invocation: true
+description: Write HANDOFF.md capturing the state of the current task, so work can resume after /clear, compaction, or in a new session. Use at a task boundary, before a long autonomous run, or when the user pauses or asks to save progress.
 argument-hint: "[focus]"
 ---
 
