@@ -39,7 +39,7 @@ ok "statusline runs" 'case "$out" in *X*1.23*) true;; *) false;; esac'
 
 HOME="$H" "$ROOT/install.sh" --uninstall >/dev/null 2>&1; ok "uninstall exits 0" '[ $? -eq 0 ]'
 ok "CLAUDE.md restored" '[ "$(cat "$C/CLAUDE.md")" = "# My rules" ]'
-ok "settings restored (deny rules aside)" '[ "$(jq -S "del(.permissions)" "$C/settings.json")" = "$(printf "%s" "$orig_settings" | jq -S "del(.permissions)")" ]'
+ok "settings restored exactly" '[ "$(jq -S . "$C/settings.json")" = "$orig_settings" ]'
 ok "O2 skills removed, user skill kept" '[ ! -e "$C/skills/handoff" ] && [ -d "$C/skills/clarify" ]'
 ok "O2 dir removed" '[ ! -e "$C/o2" ]'
 
@@ -110,6 +110,32 @@ H11="$base/h11"; mkdir -p "$H11/.claude"
 HOME="$H11" "$ROOT/install.sh" >/dev/null 2>&1; printf '{ broken' > "$H11/.claude/settings.json"
 HOME="$H11" "$ROOT/install.sh" --uninstall >/dev/null 2>&1; rc=$?
 ok "broken settings: uninstall fails and keeps O2" '[ $rc -ne 0 ] && [ -d "$H11/.claude/o2" ]'
+
+# upgrade from v1.1 with a value the user changed: the v1.1 record must not adopt it
+H12="$base/h12"; mkdir -p "$H12/.claude"
+HOME="$H12" "$ROOT/install.sh" >/dev/null 2>&1; echo '["statusLine","autoMemoryEnabled","$schema"]' > "$H12/.claude/.o2-added-keys"
+jq '.autoMemoryEnabled = false' "$H12/.claude/settings.json" > "$H12/t" && mv "$H12/t" "$H12/.claude/settings.json"
+HOME="$H12" "$ROOT/install.sh" >/dev/null 2>&1
+HOME="$H12" "$ROOT/install.sh" --uninstall >/dev/null 2>&1
+ok "v1.1 upgrade: user-changed key kept" '[ "$(jq .autoMemoryEnabled "$H12/.claude/settings.json")" = "false" ]'
+# fresh HOME: uninstall leaves no empty CLAUDE.md and no O2 deny rules
+H13="$base/h13"; mkdir -p "$H13/.claude"
+HOME="$H13" "$ROOT/install.sh" >/dev/null 2>&1; HOME="$H13" "$ROOT/install.sh" --uninstall >/dev/null 2>&1
+ok "no empty CLAUDE.md left" '[ ! -e "$H13/.claude/CLAUDE.md" ]'
+ok "no O2 settings left" '[ "$(jq -c . "$H13/.claude/settings.json")" = "{}" ]'
+# upgrade drops the .env.* rules older versions added
+H14="$base/h14"; mkdir -p "$H14/.claude"
+HOME="$H14" "$ROOT/install.sh" >/dev/null 2>&1
+jq '.permissions.deny += ["Read(**/.env.*)","Edit(**/.env.*)"]' "$H14/.claude/settings.json" > "$H14/t" && mv "$H14/t" "$H14/.claude/settings.json"
+HOME="$H14" "$ROOT/install.sh" >/dev/null 2>&1
+ok "legacy .env.* deny rules removed on upgrade" '! grep -q "env\.\*" "$H14/.claude/settings.json"'
+
+# deny rules the user had before installing survive an upgrade and an uninstall
+H15="$base/h15"; mkdir -p "$H15/.claude"
+jq '{permissions: {deny: .permissions.deny}}' "$ROOT/settings/settings.user.json" > "$H15/.claude/settings.json"
+HOME="$H15" "$ROOT/install.sh" >/dev/null 2>&1; HOME="$H15" "$ROOT/install.sh" >/dev/null 2>&1
+HOME="$H15" "$ROOT/install.sh" --uninstall >/dev/null 2>&1
+ok "user deny rules kept" '[ "$(jq ".permissions.deny | length" "$H15/.claude/settings.json")" -eq "$(jq ".permissions.deny | length" "$ROOT/settings/settings.user.json")" ]'
 
 rm -rf "$base"
 echo "install: $pass passed, $fail failed"

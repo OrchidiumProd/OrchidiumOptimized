@@ -11,7 +11,8 @@ description: Gather evidence before saying a task is complete. Use right before 
 2. Run the checks that apply, with the project's commands: tests for the changed area, the build,
    typecheck, lint. For UI or app behavior, run the app (built-in `/verify` can help).
 3. Review your own diff (`git diff`): leftover debug code, unrelated changes, missing files,
-   secrets, TODOs you introduced.
+   secrets, TODOs you introduced. A committed `HANDOFF.md` must not ship: `git rm` it before
+   a PR.
    For a read-only task (review, investigation, question), steps 2 and 3 become: check each
    claim against its source (file:line, command output, link) and say which ones you didn't.
 4. Report briefly:

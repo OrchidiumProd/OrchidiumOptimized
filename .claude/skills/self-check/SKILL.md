@@ -23,6 +23,9 @@ Report what is really loaded, not what should be. Use only harmless probes.
      "No such file" → inactive.
    - guard-secrets: Read the file `.o2-probe.pem` (it does not exist). Blocked with an O2
      reason → active. "File does not exist" → inactive.
+   If the hooks are inactive but the O2 repo is on disk, still check the guards themselves by
+   running `tests/hooks.sh` from it (or piping a tool-call JSON into
+   `hooks/scripts/guard-bash.sh`), and report that result separately.
 4. **Where O2 comes from**: find the O2 copy in use (a repo or folder with `.claude-plugin/plugin.json`
    named `o2`, `~/.claude/o2`, or the plugin cache) and report its version and, if it is a git
    checkout, its branch and short commit. Report the session's start directory (`pwd`) and
