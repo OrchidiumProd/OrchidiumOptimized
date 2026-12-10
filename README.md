@@ -31,21 +31,13 @@ Claude l'applique dans tous tes projets.
 
 ## 1. O2 en 30 secondes
 
-```
-                 ┌──────────────────────── toujours chargé (~110 lignes) ───┐
-                 │  CLAUDE.md  : comment travailler (priorités, vérif, git) │
-                 │  .claude/rules/ : contexte & tokens · sous-agents · mémoire │
-                 └───────────────────────────────────────────────────────────┘
-                                         │
-          ┌──────────────────────────────┼───────────────────────────────┐
-          ▼                              ▼                               ▼
-   Skills (à la demande)        Sous-agents (isolés)              Hooks (automatiques)
-   clarify, write-plan,         scout, researcher,                contexte de session,
-   execute-plan, tdd,           test-runner, reviewer,            guide de compaction,
-   root-cause, prove-done,      implementer, doc-writer           garde-fous bash/secrets,
-   finish-branch, handoff,                                        auto-format, notifications
-   pickup, remember,
-   context-audit
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 500}}}%%
+flowchart TB
+    A["<b>Toujours chargé</b> (~110 lignes)<br/>CLAUDE.md : comment travailler (priorités, vérif, git)<br/>.claude/rules/ : contexte et tokens · sous-agents · mémoire"]
+    A --> S["<b>Skills</b> (à la demande)<br/>clarify, write-plan, execute-plan,<br/>tdd, root-cause, prove-done,<br/>finish-branch, handoff, pickup,<br/>remember, self-check, context-audit"]
+    A --> G["<b>Sous-agents</b> (isolés)<br/>scout, researcher, test-runner,<br/>reviewer, implementer, doc-writer"]
+    A --> H["<b>Hooks</b> (automatiques)<br/>contexte de session, guide de compaction,<br/>garde-fous bash et secrets,<br/>auto-format, notifications"]
 ```
 
 L'idée directrice : **peu de choses toujours chargées, beaucoup de choses disponibles à la
