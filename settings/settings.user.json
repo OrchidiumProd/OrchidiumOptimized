@@ -3,13 +3,11 @@
   "permissions": {
     "deny": [
       "Read(**/.env)",
-      "Read(**/.env.*)",
       "Read(**/*.pem)",
       "Read(**/*.key)",
       "Read(~/.ssh/**)",
       "Read(~/.aws/credentials)",
-      "Edit(**/.env)",
-      "Edit(**/.env.*)"
+      "Edit(**/.env)"
     ]
   },
   "autoMemoryEnabled": true,

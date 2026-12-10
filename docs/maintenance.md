@@ -11,7 +11,8 @@ hooks/scripts/*.sh         # scripts des hooks (bash ; jq si présent, sinon ana
 hooks/scripts/lib.sh       # fonctions partagées : lecture JSON, décision, détection des secrets
 .claude-plugin/            # plugin.json (pointe vers .claude/skills et .claude/agents) + marketplace.json
 settings/                  # modèle de settings utilisateur + statusline (mode local)
-tests/                     # tests des hooks et de l'installeur (lancés par la CI)
+tests/                     # tests des hooks, de l'installeur et des outils (lancés par la CI)
+tools/                     # outils de maintenance (collecte des o2-feedback.md)
 .github/workflows/ci.yml   # CI : syntaxe, shellcheck, JSON, frontmatter, tests, version
 install.sh                 # installation locale (mode C)
 docs/                      # guides détaillés (non chargés par Claude)
@@ -25,9 +26,9 @@ mode local copie le repo entier. Toute modification se fait donc à un seul endr
 La CI ([.github/workflows/ci.yml](../.github/workflows/ci.yml)) vérifie tout cela à chaque PR ;
 pour le faire en local :
 
-- `tests/hooks.sh` et `tests/install.sh` passent (ajoute un cas de test pour tout nouveau motif
+- `tests/hooks.sh`, `tests/install.sh` et `tests/tools.sh` passent (ajoute un cas de test pour tout nouveau motif
   de garde-fou, dangereux et légitime).
-- `shellcheck -S warning install.sh hooks/scripts/*.sh settings/statusline.sh tests/*.sh`
+- `shellcheck -S warning install.sh hooks/scripts/*.sh settings/statusline.sh tests/*.sh tools/*.sh`
 - `jq empty hooks/hooks.json settings/settings.user.json .claude/settings.json .claude-plugin/*.json`
 - `claude plugin validate .` passe (l'avertissement sur le CLAUDE.md à la racine est attendu).
 - Mesurer ce qui est toujours chargé : `wc -l CLAUDE.md .claude/rules/*.md`.

@@ -10,13 +10,11 @@ argument-hint: "[repo or path ...]"
 Goal: turn the `.claude/memory/o2-feedback.md` files written by `prove-done` into concrete
 changes to O2 (OrchidiumOptimized).
 
-1. **Collect.** Sources, in this order:
-   - Paths or repos given in $ARGUMENTS.
-   - Local clones: `find ~ -path '*/.claude/memory/o2-feedback.md' -not -path '*/node_modules/*' 2>/dev/null`.
-   - GitHub: `gh api -X GET search/code -f q='filename:o2-feedback.md path:.claude/memory'`,
-     then fetch each file with `gh api repos/<owner>/<repo>/contents/<path>`. Code search only
-     sees default branches: a log still on an unmerged branch is missed, so say so.
-   Record for each line: project, date, text. Skip lines already marked `[done]`.
+1. **Collect.** Run `tools/collect-feedback.sh [paths...]` from the O2 repo (read-only; with no
+   argument it searches `$HOME`, then GitHub through `gh`). It prints `source<TAB>line` for each
+   open item. GitHub code search only sees default branches and the repos this `gh` login can
+   read: in a cloud Projects thread that is usually just the Project's repos, so run this skill
+   locally to see every project, and say what was not reachable.
 2. **Triage.** Group lines that describe the same problem. For each group: which O2 file is
    responsible (CLAUDE.md, a rule, a skill, an agent, a hook, the installer, the README), how
    many times and in how many projects it happened, and the severity (blocks work, wastes
