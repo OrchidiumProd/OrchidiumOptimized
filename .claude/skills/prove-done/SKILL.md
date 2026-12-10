@@ -17,6 +17,9 @@ description: Gather evidence before saying a task is complete. Use right before 
    - Evidence: the commands you ran and the key output lines (pass counts, exit codes)
    - What was not verified, and why
    - Anything the user needs to do next
+5. If an O2 instruction got in the way, was missing or was wrong during this task, append one
+   dated line to `.claude/memory/o2-feedback.md` (create it if needed): what happened and the
+   change you suggest. This log is what the next O2 review starts from. Nothing to report → skip.
 
 If a check fails, you are not done: fix it, or report the failure plainly with its output.
 Never describe a check as passing without having run it in this session.

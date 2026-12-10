@@ -32,7 +32,8 @@ or "improvements" outside the task's scope.
 
 ## Git and safety
 
-- Never put secrets, tokens or credentials in code, commits, logs or messages.
+- Never put secrets, tokens or credentials in code, commits, logs or messages. Don't read `.env`
+  files, private keys or credential files: ask the user for the specific non-secret value needed.
 - Nothing irreversible without the user's go-ahead: force-push, history rewrite, deleting
   branches or data, production changes, messages sent outside the session.
 - Small commits with messages that say why. Don't commit generated files or local config.
@@ -45,10 +46,10 @@ or "improvements" outside the task's scope.
 
 ## O2 toolbox
 
-Skills: `clarify` (frame a fuzzy request) · `write-plan` · `execute-plan` · `tdd` ·
-`root-cause` (debugging) · `prove-done` (evidence before "done") · `finish-branch` ·
-`handoff` / `pickup` (session handover) · `remember` (durable project memory) ·
-`context-audit` (config cost, project CLAUDE.md bootstrap).
+Skills: `clarify` (frame a fuzzy request) · `write-plan` · `tdd` · `root-cause` (debugging) ·
+`prove-done` (evidence before "done") · `handoff` / `pickup` (session handover) ·
+`remember` (durable project memory) · `self-check` (is O2 loaded?). The user starts these by typing them, so suggest them
+when they fit: `/execute-plan <plan>`, `/finish-branch`, `/context-audit`.
 
 Agents: `scout` (cheap code search) · `researcher` (web/docs) · `test-runner` (runs checks,
 returns failures only) · `reviewer` (independent review) · `implementer` (one plan step) ·

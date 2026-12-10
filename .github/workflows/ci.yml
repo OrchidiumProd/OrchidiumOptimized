@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Shell syntax and lint
+        run: |
+          bash -n install.sh hooks/scripts/*.sh settings/statusline.sh tests/*.sh
+          shellcheck -S warning install.sh hooks/scripts/*.sh settings/statusline.sh tests/*.sh
+
+      - name: JSON files are valid
+        run: jq empty hooks/hooks.json settings/settings.user.json .claude/settings.json .claude-plugin/*.json
+
+      - name: Skill and agent frontmatter
+        run: |
+          for f in .claude/skills/*/SKILL.md .claude/agents/*.md; do
+            head -1 "$f" | grep -qx -- '---' || { echo "missing frontmatter: $f"; exit 1; }
+            sed -n '2,/^---$/p' "$f" | grep -q '^description:' || { echo "missing description: $f"; exit 1; }
+          done
+
+      - name: Hook tests
+        run: tests/hooks.sh
+
+      - name: Installer tests
+        run: tests/install.sh
+
+      - name: Plugin version bumped when plugin files change
+        if: github.event_name == 'pull_request'
+        run: |
+          base="origin/${{ github.base_ref }}"
+          if git diff --quiet "$base"...HEAD -- CLAUDE.md .claude hooks .claude-plugin; then exit 0; fi
+          old="$(git show "$base":.claude-plugin/plugin.json | jq -r .version)"
+          new="$(jq -r .version .claude-plugin/plugin.json)"
+          if [ "$old" = "$new" ]; then
+            echo "Plugin files changed but .claude-plugin/plugin.json version is still $new: bump it."
+            exit 1
+          fi

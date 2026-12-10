@@ -24,8 +24,6 @@ sans action, Claude Code laisse quand même Claude s'arrêter.
 
 ## Remplacer ou masquer un skill ou un agent d'O2
 
-- **Remplacer** : crée `.claude/skills/<même-nom>/SKILL.md` dans le projet (ou en personnel dans
-  `~/.claude/skills/`). Pour les agents, `.claude/agents/<nom>.md` du projet a priorité.
 - **Masquer sans modifier** (settings du projet ou personnels) :
 
 ```json
@@ -33,6 +31,12 @@ sans action, Claude Code laisse quand même Claude s'arrêter.
 ```
 
 Valeurs : `on`, `name-only`, `user-invocable-only` (seulement via `/nom`), `off`.
+
+- **Remplacer un skill** : crée ta version sous un **autre nom** et masque celle d'O2. Un skill du
+  même nom ne gagne pas toujours : les skills personnels passent avant ceux du projet, et en mode
+  local les skills d'O2 sont personnels.
+- **Remplacer un agent** : `.claude/agents/<même-nom>.md` dans le projet a priorité sur l'agent
+  personnel.
 
 ## Changer le modèle d'un agent
 

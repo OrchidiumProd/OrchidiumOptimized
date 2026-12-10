@@ -18,7 +18,7 @@ set -euo pipefail
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 DEST="$CLAUDE_DIR/o2"
-BACKUP="$CLAUDE_DIR/o2-backup-$(date +%Y%m%d-%H%M%S)"
+BACKUP="$CLAUDE_DIR/o2-backup-$(date +%Y%m%d-%H%M%S)-$$"
 MARK_START="<!-- O2:start (managed by OrchidiumOptimized install.sh) -->"
 MARK_END="<!-- O2:end -->"
 MODE="install"
@@ -45,18 +45,43 @@ backup() { # backup <path>
 skills() { ls "$SRC/.claude/skills"; }
 agents() { ls "$SRC/.claude/agents"; }
 
-strip_block() { # remove the O2 block from a CLAUDE.md, print the result
-  awk -v s="$MARK_START" -v e="$MARK_END" '$0==s{skip=1;next} $0==e{skip=0;next} !skip' "$1"
+strip_block() { # remove the O2 block (and the blank lines it leaves at the end) from a CLAUDE.md
+  awk -v s="$MARK_START" -v e="$MARK_END" '
+    $0==s{skip=1;next} $0==e{skip=0;next} skip{next}
+    /^[[:space:]]*$/{blank++;next} {while(blank>0){print "";blank--} print}' "$1"
 }
 
-strip_o2_hooks() { # remove O2 entries from a settings file, print the result
-  jq --arg p "/o2/" '
+# Path O2 is referenced by in settings and imports: ~/... when under HOME (no spaces issue
+# for imports), absolute otherwise. Hook commands quote it, so spaces in HOME are safe.
+# shellcheck disable=SC2088 # a literal ~ is intended: Claude Code expands it in imports
+if [ "${DEST#"$HOME"/}" != "$DEST" ]; then REF="~/${DEST#"$HOME"/}"; else REF="$DEST"; fi
+
+remove_marked_items() { # remove O2-installed skills/agents; with "keep", only those not in this version
+  local d name
+  for d in "$CLAUDE_DIR"/skills/*/; do
+    [ -f "$d.o2" ] || continue
+    name="$(basename "$d")"
+    if [ -n "$1" ] && [ -d "$SRC/.claude/skills/$name" ]; then continue; fi
+    run rm -rf "$d"
+  done
+  for d in "$CLAUDE_DIR"/agents/*.md; do
+    grep -q "^<!-- o2-managed -->" "$d" 2>/dev/null || continue
+    name="$(basename "$d")"
+    if [ -n "$1" ] && [ -f "$SRC/.claude/agents/$name" ]; then continue; fi
+    run rm -f "$d"
+  done
+}
+
+strip_o2_hooks() { # remove O2's own entries (commands under $DEST) from a settings file
+  jq --arg d "$DEST" '
+    def o2: (. // "") as $c | ($c | startswith("\"" + $d + "\"/")) or ($c | startswith($d + "/"));
     if .hooks then
-      .hooks |= (with_entries(.value |= (map(.hooks |= map(select((.command // "") | contains($p) | not)))
+      .hooks |= (with_entries(.value |= (map(.hooks |= map(select(.command | o2 | not)))
                                          | map(select(.hooks | length > 0))))
                  | with_entries(select(.value | length > 0)))
+      | if (.hooks | length) == 0 then del(.hooks) else . end
     else . end
-    | if (.statusLine.command // "" | contains($p)) then del(.statusLine) else . end' "$1"
+    | if (.statusLine.command | o2) then del(.statusLine) else . end' "$1"
 }
 
 if [ "$MODE" = "uninstall" ]; then
@@ -67,16 +92,28 @@ if [ "$MODE" = "uninstall" ]; then
   fi
   if [ -f "$CLAUDE_DIR/settings.json" ]; then
     backup "$CLAUDE_DIR/settings.json"
-    [ -z "$DRY" ] && { strip_o2_hooks "$CLAUDE_DIR/settings.json" > "$CLAUDE_DIR/settings.json.tmp" && mv "$CLAUDE_DIR/settings.json.tmp" "$CLAUDE_DIR/settings.json"; }
+    if [ -z "$DRY" ]; then
+      added='[]'; [ -f "$CLAUDE_DIR/.o2-added-keys" ] && added="$(cat "$CLAUDE_DIR/.o2-added-keys")"
+      strip_o2_hooks "$CLAUDE_DIR/settings.json" | jq --argjson k "$added" 'reduce $k[] as $key (.; del(.[$key]))' > "$CLAUDE_DIR/settings.json.tmp" \
+        && mv "$CLAUDE_DIR/settings.json.tmp" "$CLAUDE_DIR/settings.json"
+      rm -f "$CLAUDE_DIR/.o2-added-keys"
+    fi
   fi
-  for s in $(skills); do [ -f "$CLAUDE_DIR/skills/$s/.o2" ] && run rm -rf "$CLAUDE_DIR/skills/$s"; done
-  for a in $(agents); do grep -q "^<!-- o2-managed -->" "$CLAUDE_DIR/agents/$a" 2>/dev/null && run rm -f "$CLAUDE_DIR/agents/$a"; done
+  remove_marked_items ""
   run rm -rf "$DEST"
   log "done. Permission deny rules were left in settings.json; backups in $BACKUP (if any)."
   exit 0
 fi
 
+# fail before writing anything if the user's settings.json can't be merged
+if [ -f "$CLAUDE_DIR/settings.json" ] && [ -s "$CLAUDE_DIR/settings.json" ] \
+   && ! jq -e 'type == "object"' "$CLAUDE_DIR/settings.json" >/dev/null 2>&1; then
+  echo "O2: $CLAUDE_DIR/settings.json is not a valid JSON object. Fix it (or move it away) and re-run; nothing was changed." >&2
+  exit 1
+fi
+
 log "installing from $SRC into $CLAUDE_DIR"
+remove_marked_items keep  # drop O2 skills/agents that this version no longer ships
 run mkdir -p "$CLAUDE_DIR/skills" "$CLAUDE_DIR/agents"
 
 # 1. copy the repo
@@ -88,10 +125,10 @@ fi
 
 # 2. CLAUDE.md import block
 block="$MARK_START
-@$DEST/CLAUDE.md
-@$DEST/.claude/rules/context-and-tokens.md
-@$DEST/.claude/rules/subagents.md
-@$DEST/.claude/rules/memory.md
+@${REF// /\\ }/CLAUDE.md
+@${REF// /\\ }/.claude/rules/context-and-tokens.md
+@${REF// /\\ }/.claude/rules/subagents.md
+@${REF// /\\ }/.claude/rules/memory.md
 $MARK_END"
 if [ -f "$CLAUDE_DIR/CLAUDE.md" ]; then
   backup "$CLAUDE_DIR/CLAUDE.md"
@@ -123,10 +160,11 @@ done
 log "skills and agents copied"
 
 # 4. settings.json merge (hooks appended per event, deny rules unioned, statusline set if you have none)
-o2_settings="$(sed "s#~/.claude/o2#$DEST#g" "$SRC/settings/settings.user.json")"
+# point O2 commands at $DEST, quoted (safe with spaces and any character)
+o2_settings="$(jq --arg d "$DEST" 'walk(if type == "string" and startswith("~/.claude/o2/") then "\"" + $d + "\"/" + ltrimstr("~/.claude/o2/") else . end)' "$SRC/settings/settings.user.json")"
 if [ -f "$CLAUDE_DIR/settings.json" ]; then
   backup "$CLAUDE_DIR/settings.json"
-  current="$(strip_o2_hooks "$CLAUDE_DIR/settings.json")"
+  if [ -s "$CLAUDE_DIR/settings.json" ]; then current="$(strip_o2_hooks "$CLAUDE_DIR/settings.json")"; else current='{}'; fi
 else
   current='{}'
 fi
@@ -138,7 +176,13 @@ merged="$(jq -n --argjson cur "$current" --argjson o2 "$o2_settings" '
   | if has("statusLine") then . else .statusLine = $o2.statusLine end
   | if has("autoMemoryEnabled") then . else .autoMemoryEnabled = true end
   | if has("$schema") then . else .["$schema"] = $o2["$schema"] end')"
-if [ -n "$DRY" ]; then echo "[dry-run] would write settings.json:"; echo "$merged"; else echo "$merged" > "$CLAUDE_DIR/settings.json"; fi
+if [ -n "$DRY" ]; then echo "[dry-run] would write settings.json:"; echo "$merged"; else
+  echo "$merged" > "$CLAUDE_DIR/settings.json"
+  # remember which top-level keys O2 added, so --uninstall can remove exactly those
+  if [ ! -f "$CLAUDE_DIR/.o2-added-keys" ]; then
+    jq -n --argjson cur "$current" '["statusLine","autoMemoryEnabled","$schema"] | map(select(. as $k | $cur | has($k) | not))' > "$CLAUDE_DIR/.o2-added-keys"
+  fi
+fi
 log "settings.json merged"
 
 [ -z "$DRY" ] && chmod +x "$DEST"/hooks/scripts/*.sh "$DEST"/settings/statusline.sh

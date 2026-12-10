@@ -22,7 +22,7 @@ skills et agents, et réserve les hooks aux modes plugin et local.
 
 Chaque ligne de CLAUDE.md est relue à chaque message et prend un peu d'attention sur chaque
 tâche, pertinente ou non. Les études et la documentation convergent : au-delà de ~200 lignes,
-l'adhérence baisse. O2 vise ~110 lignes toujours chargées (CLAUDE.md + 3 règles), et ne contient
+l'adhérence baisse. O2 vise environ 110 lignes toujours chargées (CLAUDE.md + 3 règles), et ne contient
 que des principes qui s'appliquent à presque toutes les tâches. Le reste vit dans des skills.
 
 Pourquoi pas de règles par langage (`paths: "**/*.ts"`) ? Parce qu'une règle avec `paths:` ne se
@@ -39,16 +39,18 @@ relève du jugement est une consigne.**
 
 Les garde-fous d'O2 utilisent deux niveaux :
 
-- `deny` pour l'irréparable (supprimer `/` ou `~`, force-push sur main, lire des secrets) ;
+- `deny` pour l'irréparable (supprimer `/` ou `~`, force-push sur main, lire des secrets, y
+  compris via `cat` dans le shell) ;
 - `ask` pour ce qui est destructeur mais parfois voulu (`git reset --hard`, `git clean -f`) :
   Claude Code te demande confirmation.
 
 ## Pourquoi ces skills et pas d'autres
 
-Chaque skill auto-invocable ajoute sa description à chaque message. O2 n'en garde donc que 7
+Chaque skill auto-invocable ajoute sa description à chaque message. O2 n'en garde donc que 9
 auto-invocables, aux descriptions courtes et distinctes (pour que Claude choisisse bien), et passe
 en manuel (`disable-model-invocation: true`, coût nul) ceux qui ont des effets de bord ou servent
-rarement : `execute-plan`, `finish-branch`, `handoff`, `context-audit`.
+rarement : `execute-plan`, `finish-branch`, `context-audit`. Un skill manuel est invisible pour
+Claude : c'est pourquoi le CLAUDE.md les nomme et demande à Claude de te les proposer.
 
 O2 ne réécrit pas les skills intégrés (`/code-review`, `/simplify`, `/debug`, `/verify`,
 `/security-review`) et n'utilise pas leurs noms : un skill de projet du même nom les remplacerait.
@@ -59,11 +61,13 @@ Les sous-agents intégrés (Explore, Plan, general-purpose) tournent par défaut
 session. Les agents d'O2 apportent ce qu'ils n'ont pas :
 
 - un **modèle moins cher** pour le travail mécanique (`scout`, `test-runner` sur Haiku) ;
-- des **outils restreints**, garantis par Claude Code (le `reviewer` ne peut pas éditer le code) ;
+- des **outils restreints** : le `reviewer`, le `scout` et le `test-runner` n'ont ni Edit ni Write,
+  et Claude Code le garantit ; le `reviewer` et le `test-runner` gardent Bash, dont l'usage en
+  lecture seule n'est qu'une consigne, comme la limite « docs seulement » du `doc-writer` ;
 - un **format de retour court et structuré**, pour que leurs résultats ne remplissent pas le
   contexte principal ;
-- une **mémoire persistante** pour le `reviewer` (`memory: project`), qui retient les pièges
-  récurrents du repo dans `.claude/agent-memory/reviewer/`.
+- une **mémoire partagée** : le `reviewer` lit `.claude/memory/` et propose des « Memory
+  candidate » que la session principale enregistre avec `remember`.
 
 Les noms de modèles génériques (`haiku`, `sonnet`, `inherit`) suivent automatiquement les
 nouvelles versions.
