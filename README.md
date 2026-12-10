@@ -1,7 +1,7 @@
 # O2 — OrchidiumOptimized
 
 **O2 est une configuration Claude Code prête à l'emploi** : une méthode de travail (CLAUDE.md),
-12 skills, 6 sous-agents et 6 hooks, pensés pour que Claude travaille mieux en dépensant moins
+13 skills, 6 sous-agents et 6 hooks, pensés pour que Claude travaille mieux en dépensant moins
 de contexte et de tokens.
 
 Il suffit d'ajouter ce repo à un Projet Claude Code (ou de l'installer comme plugin) pour que
@@ -31,21 +31,13 @@ Claude l'applique dans tous tes projets.
 
 ## 1. O2 en 30 secondes
 
-```
-                 ┌──────────────────────── toujours chargé (~110 lignes) ───┐
-                 │  CLAUDE.md  : comment travailler (priorités, vérif, git) │
-                 │  .claude/rules/ : contexte & tokens · sous-agents · mémoire │
-                 └───────────────────────────────────────────────────────────┘
-                                         │
-          ┌──────────────────────────────┼───────────────────────────────┐
-          ▼                              ▼                               ▼
-   Skills (à la demande)        Sous-agents (isolés)              Hooks (automatiques)
-   clarify, write-plan,         scout, researcher,                contexte de session,
-   execute-plan, tdd,           test-runner, reviewer,            guide de compaction,
-   root-cause, prove-done,      implementer, doc-writer           garde-fous bash/secrets,
-   finish-branch, handoff,                                        auto-format, notifications
-   pickup, remember,
-   context-audit
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 500}}}%%
+flowchart TB
+    A["<b>Toujours chargé</b> (~110 lignes)<br/>CLAUDE.md : comment travailler (priorités, vérif, git)<br/>.claude/rules/ : contexte et tokens · sous-agents · mémoire"]
+    A --> S["<b>Skills</b> (à la demande)<br/>clarify, write-plan, execute-plan,<br/>tdd, root-cause, prove-done,<br/>finish-branch, handoff, pickup,<br/>remember, self-check, context-audit,<br/>o2-review"]
+    A --> G["<b>Sous-agents</b> (isolés)<br/>scout, researcher, test-runner,<br/>reviewer, implementer, doc-writer"]
+    A --> H["<b>Hooks</b> (automatiques)<br/>contexte de session, guide de compaction,<br/>garde-fous bash et secrets,<br/>auto-format, notifications"]
 ```
 
 L'idée directrice : **peu de choses toujours chargées, beaucoup de choses disponibles à la
@@ -232,6 +224,7 @@ bon moment.
 | `pickup` | Reprendre depuis `HANDOFF.md`, la mémoire et git | Auto | « On reprend où on en était » |
 | `remember` | Enregistrer un apprentissage durable dans `.claude/memory/` | Auto | « Retiens qu'on utilise pnpm » |
 | `self-check` | Vérifier ce qui est vraiment chargé (règles, skills, agents, hooks) et ce qui manque | Auto | « Est-ce qu'O2 est bien actif ? » |
+| `o2-review` | Rassembler les `o2-feedback.md` de tes projets et en tirer une liste triée de correctifs pour O2, chacun avec son test | Manuel | `/o2-review` |
 | `context-audit` | Mesurer ce que coûte la config et proposer des coupes ; créer un CLAUDE.md projet | Manuel | `/context-audit` ou `/context-audit init` |
 
 ### Sous-agents
@@ -254,7 +247,7 @@ Tu peux les appeler explicitement : « demande au scout où on gère l'authentif
 | --- | --- | --- |
 | `session-context` | Démarrage, reprise, après `/clear` et compaction | Donne à Claude branche, fichiers modifiés, présence d'un `HANDOFF.md`, index mémoire (et, en mode plugin, le CLAUDE.md d'O2) |
 | `compact-guide` | Avant une compaction | Dit quoi garder dans le résumé : objectif, décisions, fichiers, commandes, prochaines étapes |
-| `guard-bash` | Avant chaque commande shell | Bloque une suppression récursive de `/`, `~`, `$HOME`, `.`, `..`, `*` ou d'un dossier système (même au milieu d'autres cibles), le force-push ou la suppression de main/master, et la lecture de secrets via le shell (`cat .env`), y compris derrière `bash -c`, `eval`, `sudo` ou `timeout` ; demande confirmation pour `git reset --hard`, `git clean -f`, `branch -D`, `checkout -- .` et tout force-push |
+| `guard-bash` | Avant chaque commande shell | Bloque une suppression récursive de `/`, `~`, `$HOME`, du dossier courant, de `..`, `*` ou d'un dossier système (même au milieu d'autres cibles, écrits `/./`, `$PWD` ou en chemin complet), le force-push ou la suppression de main/master (y compris `HEAD` depuis main), et la lecture ou la copie de secrets via le shell (`cat`, `grep`, `sed`, `cp .env`…), y compris derrière `bash -c` ou `-lc`, `eval`, `sudo -u`, `env`, `xargs`, `timeout`, `\rm`, `( … )` ou `$( … )` ; demande confirmation pour `git reset --hard`, `git clean -f`, `branch -D`, `checkout -- .`, un `find . -delete` sans filtre et tout force-push. C'est un filet de sécurité contre les erreurs, pas une barrière contre un contournement délibéré |
 | `guard-secrets` | Avant lecture ou écriture d'un fichier (notebooks compris) | Bloque `.env`, `*.pem`, `*.key`, clés SSH privées, credentials ; `.env.example` et les clés publiques `.pub` restent lisibles |
 | `auto-format` | Après chaque édition | Formate le fichier seulement si le projet est configuré pour ce formateur : Prettier local, Ruff ou Black configurés dans `pyproject.toml`, gofmt avec `go.mod`, rustfmt avec `Cargo.toml`, shfmt avec `.editorconfig` |
 | `notify` | Quand Claude attend ou a fini | Notification bureau (macOS, Linux) ; rien dans le cloud |
@@ -268,6 +261,9 @@ les fichiers secrets, mais c'est une consigne, pas une garantie.
 Les hooks déclarés dans le `.claude/settings.json` d'un repo ne se chargent que si la session
 démarre à la racine de ce repo. Ajouté comme second repo d'un Projet, ou ouvert depuis un dossier
 parent, O2 n'apporte donc pas ses hooks : pour les avoir partout, passe par le mode B ou C.
+Pour les Projets claude.ai, la solution recommandée est le mode C en **script de setup de
+l'environnement cloud** (voir plus haut) : chaque thread démarre alors avec les garde-fous.
+`self-check` te dit si c'est le cas.
 
 ## 6. La mémoire
 
@@ -295,8 +291,10 @@ Bonnes pratiques :
 - Une règle que chaque session doit connaître (une commande, une contrainte forte) → une ligne
   dans le CLAUDE.md du projet.
 - Jamais de secret ni de donnée personnelle en mémoire.
-- Pour améliorer O2, rassemble les `o2-feedback.md` de tes projets : c'est la liste des
-  frictions réelles, à traiter dans une PR sur ce repo.
+- Pour améliorer O2, lance `/o2-review` dans une session sur ce repo : il rassemble les
+  `o2-feedback.md` de tes projets (en local et sur GitHub), les trie et propose un correctif
+  testé par problème. En cloud, `prove-done` commite le fichier sur la branche de travail ; il
+  n'est vu par la recherche GitHub qu'une fois la branche fusionnée.
 
 ## 7. Contexte et tokens au quotidien
 
@@ -371,7 +369,9 @@ O2 ne les réécrit pas : elles sont maintenues par Anthropic et bien faites.
 - **Remplacer un agent d'O2** : un agent du même nom dans `.claude/agents/` du projet a priorité.
 - **Rendre les tests obligatoires avant de finir** : ajoute un hook `Stop` au projet, voir
   [docs/personnaliser.md](docs/personnaliser.md).
-- **Ignorer `HANDOFF.md`** : ajoute-le au `.gitignore` du projet.
+- **Ignorer `HANDOFF.md`** : ajoute-le au `.gitignore` du projet. En local, il reste ainsi hors
+  de git ; en cloud, `handoff` le force (`git add -f`) sur la branche de travail pour qu'il
+  survive à la session, et `finish-branch` le retire avant la PR.
 
 ## 11. Limites connues et dépannage
 

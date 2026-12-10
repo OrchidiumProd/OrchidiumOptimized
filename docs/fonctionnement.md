@@ -49,7 +49,7 @@ Les garde-fous d'O2 utilisent deux niveaux :
 Chaque skill auto-invocable ajoute sa description à chaque message. O2 n'en garde donc que 9
 auto-invocables, aux descriptions courtes et distinctes (pour que Claude choisisse bien), et passe
 en manuel (`disable-model-invocation: true`, coût nul) ceux qui ont des effets de bord ou servent
-rarement : `execute-plan`, `finish-branch`, `context-audit`. Un skill manuel est invisible pour
+rarement : `execute-plan`, `finish-branch`, `context-audit`, `o2-review`. Un skill manuel est invisible pour
 Claude : c'est pourquoi le CLAUDE.md les nomme et demande à Claude de te les proposer.
 
 O2 ne réécrit pas les skills intégrés (`/code-review`, `/simplify`, `/debug`, `/verify`,

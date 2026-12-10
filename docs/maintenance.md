@@ -38,7 +38,9 @@ pour le faire en local :
 
 - Dans chaque projet, `prove-done` note les frictions avec O2 dans `.claude/memory/o2-feedback.md`
   (une ligne datée : ce qui a gêné ou manqué, et le changement suggéré).
-- Pour une nouvelle version, rassemble ces fichiers, regroupe les retours qui reviennent, et
-  traite-les dans une PR sur ce repo (en montant la version de `plugin.json`, la CI le vérifie).
+- Pour une nouvelle version, lance `/o2-review` : il rassemble ces fichiers, regroupe les retours
+  qui reviennent et propose pour chacun un correctif et le test qui le prouve. Traite-les dans une
+  PR sur ce repo (en montant la version de `plugin.json`, la CI le vérifie), puis marque les
+  lignes traitées `[done] <version>`.
 - Dans un projet, `self-check` (« est-ce qu'O2 est bien actif ? ») dit ce qui est réellement
   chargé : utile avant de conclure qu'une consigne ne marche pas.

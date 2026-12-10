@@ -6,10 +6,13 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 S="$ROOT/hooks/scripts"
 pass=0; fail=0
 
-decision() { # script, json -> deny|ask|allow
-  local out; out="$(printf '%s' "$2" | "$S/$1" 2>/dev/null)"
-  local d; d="$(printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecision // empty' 2>/dev/null)"
-  echo "${d:-allow}"
+decision() { # script, json -> deny|ask|allow, or error if the hook crashed or printed junk
+  local out err rc errf; errf="$(mktemp)"
+  out="$(printf '%s' "$2" | "$S/$1" 2>"$errf")"; rc=$?
+  err="$(cat "$errf")"; rm -f "$errf"
+  if [ "$rc" -ne 0 ] || [ -n "$err" ]; then echo "error(rc=$rc: ${err%%$'\n'*})"; return; fi
+  [ -z "$out" ] && { echo allow; return; }
+  printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecision // "error(no decision)"' 2>/dev/null || echo "error(invalid JSON)"
 }
 check() { # expected, actual, label
   if [ "$1" = "$2" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $3 -> expected $1, got $2"; fi
@@ -47,6 +50,34 @@ bash_case deny  'nice -n 10 rm -rf /'
 bash_case allow 'bash -c "ls -la"'
 bash_case allow 'rm -rf "$TMPDIR/x"'
 bash_case allow 'find . -name x | xargs rm -rf'
+# bypasses found in the v1.1 review
+bash_case deny  'bash -lc "rm -rf /"'
+bash_case deny  "sh -xc 'rm -rf /'"
+bash_case deny  'sudo -u root rm -rf /'
+bash_case deny  'sudo --user root rm -rf ~'
+bash_case deny  'env -u FOO rm -rf /'
+bash_case deny  'xargs -n 1 rm -rf /'
+bash_case deny  'timeout -s KILL 10 rm -rf /'
+bash_case deny  '\rm -rf /'
+bash_case deny  'r\m -rf /'
+bash_case deny  '(rm -rf /)'
+bash_case deny  '{ rm -rf /; }'
+bash_case deny  'echo $(rm -rf ~)'
+bash_case deny  'rm -rf /./'
+bash_case deny  'rm -rf //'
+bash_case deny  'rm -rf /usr/*'
+bash_case deny  'rm -rf $PWD'
+bash_case deny  'rm -rf ${PWD}/'
+bash_case deny  "rm -rf $HOME"
+bash_case deny  "rm -rf $HOME/*"
+bash_case deny  "rm -rf $(pwd -P)"
+bash_case allow "rm -rf $HOME/project/build"
+bash_case allow 'rm -rf /usr/local/share/foo'
+bash_case allow 'sudo -u www rm -rf /srv/app/cache'
+bash_case allow 'rm -rf ./{dist,build}'
+bash_case allow 'rm -rf ~/{.cache,tmp}'
+bash_case allow 'git'
+bash_case allow 'echo "a; rm -rf /"'
 # --- git push
 bash_case deny  'git push --force origin main'
 bash_case deny  'git push -f origin master'
@@ -61,6 +92,11 @@ bash_case ask   'git push --force origin feature'
 bash_case ask   'git push --force origin feature/main'
 bash_case allow 'git push origin main'
 bash_case allow 'git push -u origin feature && git log main'
+# force push of HEAD or @ while on main
+repo="$(mktemp -d)"; git -C "$repo" init -q -b main && git -C "$repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+(cd "$repo" && bash_case deny 'git push -f origin HEAD' && bash_case deny 'git push --force origin @' && bash_case deny 'git push -f'
+ echo "$pass $fail" > "$repo/.counts")
+read -r pass fail < "$repo/.counts"; rm -rf "$repo"
 # --- other destructive git
 bash_case ask   'git reset --hard HEAD~1'
 bash_case ask   'git clean -fd'
@@ -72,6 +108,9 @@ bash_case ask   'git push --mirror backup'
 bash_case deny  'find / -delete'
 bash_case deny  'find ~ -name x -delete'
 bash_case allow 'find ./build -name "*.o" -delete'
+bash_case allow 'find . -name "*.pyc" -delete'
+bash_case ask   'find . -delete'
+bash_case deny  'find /usr/* -delete'
 bash_case allow 'git checkout main'
 bash_case allow 'git reset HEAD file.txt'
 bash_case allow 'git status'
@@ -81,6 +120,34 @@ bash_case deny  'less config/.env.production'
 bash_case deny  'cat ~/.ssh/id_rsa'
 bash_case allow 'cat .env.example'
 bash_case allow 'cp .env.example .env'
+bash_case deny  'grep KEY .env'
+bash_case deny  'sed -n p .env'
+bash_case deny  'cp .env /tmp/x'
+bash_case deny  'cat .ENV'
+bash_case deny  'cat < .env'
+bash_case deny  'source .env'
+bash_case deny  'awk 1 secrets/server.key'
+bash_case allow 'ls -la .env'
+bash_case allow 'echo "FOO=1" >> .env'
+bash_case allow 'find . -name .env'
+bash_case allow 'git check-ignore .env'
+bash_case allow 'grep -r KEY src/'
+bash_case deny  "awk '{print \$1}' .env"
+bash_case deny  "jq '{a:.b}' x.pem"
+bash_case deny  'mytool --input=.env'
+bash_case allow 'docker compose --env-file .env up'
+bash_case allow 'ssh -i ~/.ssh/id_rsa host'
+bash_case allow 'ssh-add ~/.ssh/id_ed25519'
+bash_case allow 'cat ~/.ssh/config'
+bash_case allow 'echo K=1 | tee -a .env'
+bash_case allow 'mv .env .env.old'
+bash_case allow 'npm test 2>&1 | tail -5'
+bash_case allow 'ls &> /dev/null'
+bash_case allow "awk '(NR>1){print}' data.csv"
+bash_case allow 'find . \( -name a -o -name b \) -print'
+bash_case deny  'bash -c "cd /tmp; cat .env"'
+bash_case deny  'echo "$(cat .env)"'
+bash_case deny  'echo "`rm -rf /`"'
 
 # --- secret files
 file_case deny  /p/.env
@@ -88,9 +155,13 @@ file_case deny  /p/.env.local
 file_case deny  /p/cert.pem
 file_case deny  /p/server.key
 file_case deny  /home/u/.ssh/id_rsa
-file_case deny  /home/u/.ssh/config
+file_case allow /home/u/.ssh/config
+file_case allow /home/u/.ssh/known_hosts
+file_case deny  /home/u/.ssh/my_deploy_key
 file_case deny  /home/u/.aws/credentials
 file_case deny  /p/config/credentials.json
+file_case deny  /p/.ENV
+file_case deny  /p/Cert.PEM
 file_case allow /p/.env.example
 file_case allow /p/.env.sample
 file_case allow /home/u/.ssh/id_rsa.pub
@@ -99,7 +170,7 @@ file_case allow /p/src/app.ts
 check deny "$(decision guard-secrets.sh '{"tool_name":"NotebookEdit","tool_input":{"notebook_path":"/p/.env"}}')" "notebook .env"
 
 # --- fail closed without jq (PATH without jq)
-nojq="$(mktemp -d)"; for b in bash cat grep sed tr printf basename head; do p="$(command -v "$b")" && ln -s "$p" "$nojq/$b"; done
+nojq="$(mktemp -d)"; for b in bash cat grep sed tr printf basename head awk; do p="$(command -v "$b")" && ln -s "$p" "$nojq/$b"; done
 out="$(printf '{"tool_input":{"command":"rm -rf /"}}' | PATH="$nojq" "$S/guard-bash.sh" 2>/dev/null)"
 case "$out" in *deny*) pass=$((pass+1));; *) fail=$((fail+1)); echo "FAIL: guard-bash without jq should deny rm -rf /";; esac
 out="$(printf '{"tool_input":{"file_path":"/p/.env"}}' | PATH="$nojq" "$S/guard-secrets.sh" 2>/dev/null)"

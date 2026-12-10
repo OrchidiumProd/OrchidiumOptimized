@@ -62,6 +62,55 @@ H3="$base/h3"; mkdir -p "$H3/.claude"; : > "$H3/.claude/settings.json"
 HOME="$H3" "$ROOT/install.sh" >/dev/null 2>&1; rc=$?
 ok "empty settings.json installs" '[ $rc -eq 0 ] && jq -e ".hooks.PreToolUse" "$H3/.claude/settings.json" >/dev/null'
 
+# settings.json with a valid JSON but wrong shape: abort before writing anything
+H4="$base/h4"; mkdir -p "$H4/.claude"; printf '{"permissions":{"deny":"x"}}' > "$H4/.claude/settings.json"
+HOME="$H4" "$ROOT/install.sh" >/dev/null 2>&1; rc=$?
+ok "wrong-shape settings.json aborts" '[ $rc -ne 0 ]'
+ok "nothing written on wrong shape" '[ ! -e "$H4/.claude/CLAUDE.md" ] && [ ! -e "$H4/.claude/o2" ] && [ ! -e "$H4/.claude/skills" ]'
+
+# a statusline the user sets after installing survives uninstall; O2's own keys go
+H5="$base/h5"; mkdir -p "$H5/.claude"
+HOME="$H5" "$ROOT/install.sh" >/dev/null 2>&1
+jq '.statusLine = {"type":"command","command":"my-line"}' "$H5/.claude/settings.json" > "$H5/t" && mv "$H5/t" "$H5/.claude/settings.json"
+HOME="$H5" "$ROOT/install.sh" --uninstall >/dev/null 2>&1
+ok "user statusline kept on uninstall" '[ "$(jq -r .statusLine.command "$H5/.claude/settings.json")" = "my-line" ]'
+ok "O2 keys removed on uninstall" '! jq -e "has(\"autoMemoryEnabled\") or has(\"\$schema\")" "$H5/.claude/settings.json" >/dev/null'
+# a value the user changed after installing is kept
+H6="$base/h6"; mkdir -p "$H6/.claude"
+HOME="$H6" "$ROOT/install.sh" >/dev/null 2>&1
+jq '.autoMemoryEnabled = false' "$H6/.claude/settings.json" > "$H6/t" && mv "$H6/t" "$H6/.claude/settings.json"
+HOME="$H6" "$ROOT/install.sh" --uninstall >/dev/null 2>&1
+ok "user-changed key kept on uninstall" '[ "$(jq .autoMemoryEnabled "$H6/.claude/settings.json")" = "false" ]'
+
+# upgrade from v1.0 (no record of added keys): O2's values are recorded and removed on uninstall
+H7="$base/h7"; mkdir -p "$H7/.claude"
+HOME="$H7" "$ROOT/install.sh" >/dev/null 2>&1; rm -f "$H7/.claude/.o2-added-keys"
+HOME="$H7" "$ROOT/install.sh" >/dev/null 2>&1
+HOME="$H7" "$ROOT/install.sh" --uninstall >/dev/null 2>&1
+ok "v1.0 upgrade: O2 keys removed on uninstall" '[ "$(jq -c "del(.permissions)" "$H7/.claude/settings.json")" = "{}" ]'
+# v1.1 record format (bare list of keys) is still understood
+H8="$base/h8"; mkdir -p "$H8/.claude"
+HOME="$H8" "$ROOT/install.sh" >/dev/null 2>&1; echo '["autoMemoryEnabled","$schema"]' > "$H8/.claude/.o2-added-keys"
+HOME="$H8" "$ROOT/install.sh" --uninstall >/dev/null 2>&1
+ok "v1.1 key list honored" '[ "$(jq -c "del(.permissions)" "$H8/.claude/settings.json")" = "{}" ]'
+
+# v1.1 record upgraded by a reinstall: a key the user had before O2 is not adopted
+H9="$base/h9"; mkdir -p "$H9/.claude"; echo '{"autoMemoryEnabled":true}' > "$H9/.claude/settings.json"
+HOME="$H9" "$ROOT/install.sh" >/dev/null 2>&1; echo '["statusLine","$schema"]' > "$H9/.claude/.o2-added-keys"
+HOME="$H9" "$ROOT/install.sh" >/dev/null 2>&1
+HOME="$H9" "$ROOT/install.sh" --uninstall >/dev/null 2>&1
+ok "user key kept after v1.1 record upgrade" '[ "$(jq .autoMemoryEnabled "$H9/.claude/settings.json")" = "true" ]'
+# corrupt record: uninstall still cleans settings.json
+H10="$base/h10"; mkdir -p "$H10/.claude"
+HOME="$H10" "$ROOT/install.sh" >/dev/null 2>&1; : > "$H10/.claude/.o2-added-keys"
+HOME="$H10" "$ROOT/install.sh" --uninstall >/dev/null 2>&1; rc=$?
+ok "corrupt record: uninstall succeeds" '[ $rc -eq 0 ] && ! jq -e ".hooks" "$H10/.claude/settings.json" >/dev/null'
+# settings.json broken after install: uninstall fails loudly and keeps O2 in place
+H11="$base/h11"; mkdir -p "$H11/.claude"
+HOME="$H11" "$ROOT/install.sh" >/dev/null 2>&1; printf '{ broken' > "$H11/.claude/settings.json"
+HOME="$H11" "$ROOT/install.sh" --uninstall >/dev/null 2>&1; rc=$?
+ok "broken settings: uninstall fails and keeps O2" '[ $rc -ne 0 ] && [ -d "$H11/.claude/o2" ]'
+
 rm -rf "$base"
 echo "install: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

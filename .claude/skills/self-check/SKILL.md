@@ -11,8 +11,8 @@ Report what is really loaded, not what should be. Use only harmless probes.
    the three O2 rules (context-and-tokens, memory, subagents) in your context? Answer from what
    you actually see, not from the files on disk.
 2. **Skills and agents**: list the O2 skills you can see (clarify, write-plan, tdd, root-cause,
-   prove-done, handoff, pickup, remember, self-check; execute-plan, finish-branch and
-   context-audit are user-only and invisible to you, which is expected) and the O2 agents you can
+   prove-done, handoff, pickup, remember, self-check; execute-plan, finish-branch,
+   context-audit and o2-review are user-only and invisible to you, which is expected) and the O2 agents you can
    delegate to (scout, researcher, test-runner, reviewer, implementer, doc-writer). Note any
    `o2:` prefix (plugin mode).
 3. **Hooks**, probed without side effects. First confirm with `ls -a` that neither probe file
@@ -23,9 +23,16 @@ Report what is really loaded, not what should be. Use only harmless probes.
      "No such file" → inactive.
    - guard-secrets: Read the file `.o2-probe.pem` (it does not exist). Blocked with an O2
      reason → active. "File does not exist" → inactive.
-4. **Mode**: deduce it. Guidelines without hooks → Project repo (mode A) or a session started
+4. **Where O2 comes from**: find the O2 copy in use (a repo or folder with `.claude-plugin/plugin.json`
+   named `o2`, `~/.claude/o2`, or the plugin cache) and report its version and, if it is a git
+   checkout, its branch and short commit. Report the session's start directory (`pwd`) and
+   whether it is the root of the repo holding `.claude/settings.json`: if not, that explains
+   missing hooks.
+5. **Mode**: deduce it. Guidelines without hooks → Project repo (mode A) or a session started
    outside the repo that holds `.claude/settings.json`. Hooks and `o2:` skills → plugin (B).
    Hooks and unprefixed skills → local install (C). Both prefixed and unprefixed skills → two
    modes at once (duplicates).
-5. **Report** as a short table: component, expected, seen, status. End with the one or two
-   fixes that matter (see the README's "Dépannage" section), not a list of everything.
+6. **Report** as a short table: component, expected, seen, status. End with the one or two
+   fixes that matter (see the README's "Dépannage" section), not a list of everything. Hooks
+   missing in a Projects thread: the fix is to run `install.sh` from the cloud environment's
+   setup script (README, mode C).
