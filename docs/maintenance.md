@@ -2,7 +2,7 @@
 
 ```
 CLAUDE.md                  # méthode de travail, toujours chargée (garder < ~65 lignes)
-.claude/rules/             # 3 règles toujours chargées (garder < ~50 lignes au total)
+.claude/rules/             # 3 règles toujours chargées (garder < ~55 lignes au total)
 .claude/skills/<nom>/      # skills (SKILL.md + fichiers éventuels, ex. context-audit/template.md)
 .claude/agents/*.md        # sous-agents
 .claude/settings.json      # garde-fous actifs quand on travaille sur O2 lui-même
