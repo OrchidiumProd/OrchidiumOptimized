@@ -21,4 +21,9 @@ Memory lives in the project repo, versioned, so it works in cloud sessions and f
 4. Update the index line. Keep `MEMORY.md` under 50 lines: merge or prune stale entries.
 5. If the fact is a rule every session must know (a command, a hard constraint), propose
    adding one line to the project's CLAUDE.md instead.
-6. Tell the user what was saved and where, in one line. Commit only if the user asks.
+6. Tell the user what was saved and where, in one line. Commit only if the user asks, except in
+   a cloud session (`CLAUDE_CODE_REMOTE` set), where uncommitted memory is lost: commit it on the
+   working branch (never main).
+
+This skill and `write-plan` stay model-invocable although they write files: they only write
+documentation files, never code, and never push to shared branches.

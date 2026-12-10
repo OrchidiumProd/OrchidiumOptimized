@@ -1,16 +1,18 @@
 # Structure du repo et maintenance
 
 ```
-CLAUDE.md                  # méthode de travail, toujours chargée (garder < ~70 lignes)
-.claude/rules/             # 3 règles toujours chargées (garder < ~45 lignes au total)
-.claude/skills/<nom>/      # skills (SKILL.md + fichiers éventuels)
+CLAUDE.md                  # méthode de travail, toujours chargée (garder < ~65 lignes)
+.claude/rules/             # 3 règles toujours chargées (garder < ~50 lignes au total)
+.claude/skills/<nom>/      # skills (SKILL.md + fichiers éventuels, ex. context-audit/template.md)
 .claude/agents/*.md        # sous-agents
 .claude/settings.json      # garde-fous actifs quand on travaille sur O2 lui-même
 hooks/hooks.json           # hooks du plugin (chemins via ${CLAUDE_PLUGIN_ROOT})
-hooks/scripts/*.sh         # scripts des hooks (bash + jq)
+hooks/scripts/*.sh         # scripts des hooks (bash ; jq si présent, sinon analyseur de secours)
+hooks/scripts/lib.sh       # fonctions partagées : lecture JSON, décision, détection des secrets
 .claude-plugin/            # plugin.json (pointe vers .claude/skills et .claude/agents) + marketplace.json
 settings/                  # modèle de settings utilisateur + statusline (mode local)
-templates/                 # CLAUDE.md projet, HANDOFF.md, mémoire
+tests/                     # tests des hooks et de l'installeur (lancés par la CI)
+.github/workflows/ci.yml   # CI : syntaxe, shellcheck, JSON, frontmatter, tests, version
 install.sh                 # installation locale (mode C)
 docs/                      # guides détaillés (non chargés par Claude)
 ```
@@ -20,11 +22,14 @@ mode local copie le repo entier. Toute modification se fait donc à un seul endr
 
 ## Avant de publier une modification
 
-- `claude plugin validate .` passe.
+La CI ([.github/workflows/ci.yml](../.github/workflows/ci.yml)) vérifie tout cela à chaque PR ;
+pour le faire en local :
+
+- `tests/hooks.sh` et `tests/install.sh` passent (ajoute un cas de test pour tout nouveau motif
+  de garde-fou, dangereux et légitime).
+- `shellcheck -S warning install.sh hooks/scripts/*.sh settings/statusline.sh tests/*.sh`
 - `jq empty hooks/hooks.json settings/settings.user.json .claude/settings.json .claude-plugin/*.json`
-- `bash -n install.sh hooks/scripts/*.sh settings/statusline.sh`
-- Tester les garde-fous avec une entrée JSON, par exemple :
-  `echo '{"tool_input":{"command":"rm -rf /"}}' | hooks/scripts/guard-bash.sh`
+- `claude plugin validate .` passe (l'avertissement sur le CLAUDE.md à la racine est attendu).
 - Mesurer ce qui est toujours chargé : `wc -l CLAUDE.md .claude/rules/*.md`.
-- Incrémenter `version` dans `.claude-plugin/plugin.json` (sinon les installations plugin ne se
-  mettent pas à jour).
+- Incrémenter `version` dans `.claude-plugin/plugin.json` dès qu'un fichier du plugin change
+  (la CI le vérifie), sinon les installations plugin ne se mettent pas à jour.

@@ -35,6 +35,10 @@ One or two sentences, plus links to spec / plan files.
 
 Focus: $ARGUMENTS
 
-Then tell the user it's saved and that they can `/clear` and run `/pickup`. Don't commit
-`HANDOFF.md` unless the user asks (suggest adding it to `.gitignore`). Durable learnings go to
-`remember`, not here.
+Persistence: in a cloud session (environment variable `CLAUDE_CODE_REMOTE` is set) the machine
+is discarded when the session ends, so commit `HANDOFF.md` (and any plan or spec it links that is
+not committed yet) on the current working branch, never on main, and push if the branch has a
+remote. Locally, don't commit it unless the user asks; suggest adding it to `.gitignore`.
+
+Then tell the user it's saved and that they can `/clear` and run `/pickup`. Durable learnings go
+to `remember`, not here.

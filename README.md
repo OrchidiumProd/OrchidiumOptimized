@@ -51,7 +51,7 @@ Claude l'applique dans tous tes projets.
 L'idée directrice : **peu de choses toujours chargées, beaucoup de choses disponibles à la
 demande, et des garde-fous automatiques pour ce qui ne doit jamais être oublié.**
 
-Coût fixe mesuré : environ 1 450 tokens pour le CLAUDE.md et les règles, plus environ 750 tokens
+Coût fixe mesuré : environ 1 550 tokens pour le CLAUDE.md et les règles, plus environ 750 tokens
 pour les descriptions des skills et agents (mesure `claude plugin details`). Les hooks ne coûtent
 rien en contexte.
 
@@ -86,9 +86,20 @@ En local (terminal, desktop, VS Code) :
 /plugin install o2 --marketplace OrchidiumProd/OrchidiumOptimized
 ```
 
+Avant Claude Code v2.1.275, en deux étapes :
+
+```text
+/plugin marketplace add OrchidiumProd/OrchidiumOptimized
+/plugin install o2@orchidium
+```
+
 Pour le cloud : ajoute la marketplace `OrchidiumProd/OrchidiumOptimized` sur
 [claude.ai/customize/plugins](https://claude.ai/customize/plugins), active `o2`, puis démarre
-une nouvelle session.
+une nouvelle session. Ce chemin n'a pas encore été testé en conditions réelles avec les hooks :
+vérifie avec `/hooks` dans la session.
+
+Les hooks ont besoin de `jq` pour être rapides ; sans `jq`, ils utilisent un analyseur de secours
+et continuent de protéger (le hook de démarrage le signale).
 
 Un plugin ne peut pas fournir de CLAUDE.md : O2 contourne ça avec un hook `SessionStart` qui
 injecte le CLAUDE.md et les règles au démarrage. Les skills apparaissent préfixés : `/o2:handoff`.
@@ -239,13 +250,16 @@ Tu peux les appeler explicitement : « demande au scout où on gère l'authentif
 | --- | --- | --- |
 | `session-context` | Démarrage, reprise, après `/clear` et compaction | Donne à Claude branche, fichiers modifiés, présence d'un `HANDOFF.md`, index mémoire (et, en mode plugin, le CLAUDE.md d'O2) |
 | `compact-guide` | Avant une compaction | Dit quoi garder dans le résumé : objectif, décisions, fichiers, commandes, prochaines étapes |
-| `guard-bash` | Avant chaque commande shell | Bloque `rm -rf /`, `~`, `*`… et le force-push sur main/master ; demande confirmation pour `git reset --hard`, `git clean -f`, `branch -D`, force-push |
-| `guard-secrets` | Avant lecture ou écriture d'un fichier | Bloque `.env`, `*.pem`, `*.key`, clés SSH, credentials (les `.env.example` restent lisibles) |
-| `auto-format` | Après chaque édition (en arrière-plan) | Lance le formateur du projet s'il existe : Prettier local, Ruff/Black, gofmt, rustfmt, shfmt |
+| `guard-bash` | Avant chaque commande shell | Bloque une suppression récursive de `/`, `~`, `$HOME`, `.`, `..`, `*` ou d'un dossier système (même au milieu d'autres cibles), le force-push ou la suppression de main/master, et la lecture de secrets via le shell (`cat .env`), y compris derrière `bash -c`, `eval`, `sudo` ou `timeout` ; demande confirmation pour `git reset --hard`, `git clean -f`, `branch -D`, `checkout -- .` et tout force-push |
+| `guard-secrets` | Avant lecture ou écriture d'un fichier (notebooks compris) | Bloque `.env`, `*.pem`, `*.key`, clés SSH privées, credentials ; `.env.example` et les clés publiques `.pub` restent lisibles |
+| `auto-format` | Après chaque édition | Formate le fichier seulement si le projet est configuré pour ce formateur : Prettier local, Ruff ou Black configurés dans `pyproject.toml`, gofmt avec `go.mod`, rustfmt avec `Cargo.toml`, shfmt avec `.editorconfig` |
 | `notify` | Quand Claude attend ou a fini | Notification bureau (macOS, Linux) ; rien dans le cloud |
 
-Les scripts sont dans [hooks/scripts/](hooks/scripts/), en bash avec `jq`, et ne disent rien
-quand tout va bien.
+Les scripts sont dans [hooks/scripts/](hooks/scripts/), en bash, et ne disent rien quand tout
+va bien. Ils sont couverts par des tests ([tests/](tests/)) lancés par la CI à chaque PR.
+
+En mode Projet, aucun de ces hooks ne tourne : le CLAUDE.md demande alors à Claude de ne pas lire
+les fichiers secrets, mais c'est une consigne, pas une garantie.
 
 ## 6. La mémoire
 
@@ -255,9 +269,13 @@ O2 range chaque information au niveau le moins cher qui la rend disponible au bo
 | Niveau | Où | Chargé | Pour quoi |
 | --- | --- | --- | --- |
 | Règles permanentes | `CLAUDE.md` du projet | Chaque session | Commandes de test/build, pièges, décisions non visibles dans le code |
-| Mémoire durable | `.claude/memory/` du projet (versionnée) | Index au démarrage (hook ou CLAUDE.md projet), détails à la demande | Apprentissages, corrections répétées, préférences |
-| Passation | `HANDOFF.md` à la racine du projet (non versionné) | Par `pickup` ou le hook de démarrage | L'état d'une tâche en cours |
+| Mémoire durable | `.claude/memory/` du projet (versionnée) | Index au démarrage : par le hook en modes B et C, par le pointeur du CLAUDE.md projet en mode Projet ; détails à la demande | Apprentissages, corrections répétées, préférences |
+| Passation | `HANDOFF.md` à la racine du projet | Par `pickup` (et signalé par le hook de démarrage en modes B et C) | L'état d'une tâche en cours. En local, non commité ; en cloud, commité sur la branche de travail, sinon il disparaît avec la session |
 | Mémoire du Projet | Réglages du Projet claude.ai | Chaque thread du Projet | Règles communes à tous tes threads |
+
+S'y ajoutent deux mémoires gérées automatiquement : les notes de l'agent `reviewer` dans
+`.claude/agent-memory/reviewer/` (pièges récurrents du repo, versionnables), et la mémoire auto
+locale de Claude Code (activée par `install.sh`).
 
 Pourquoi une mémoire versionnée dans le repo ? La « mémoire auto » de Claude Code est stockée
 sur la machine (`~/.claude/projects/…`) : elle **n'existe pas dans les sessions cloud** et n'est
@@ -333,13 +351,14 @@ O2 ne les réécrit pas : elles sont maintenues par Anthropic et bien faites.
 ## 10. Adapter O2 à un projet
 
 - **Donner à Claude les infos du projet** : `/context-audit init` crée un CLAUDE.md projet court
-  à partir de [templates/CLAUDE.project.md](templates/CLAUDE.project.md). Le CLAUDE.md du projet
+  à partir de [son modèle](.claude/skills/context-audit/template.md). Le CLAUDE.md du projet
   garde toujours le dernier mot sur ce qui est spécifique au projet.
-- **Démarrer la mémoire** : copie [templates/memory/](templates/memory/) dans `.claude/memory/`
-  du projet, ou laisse `remember` la créer.
-- **Remplacer un skill ou un agent d'O2** : crée un skill du même nom dans `.claude/skills/` du
-  projet (ou un agent dans `.claude/agents/`). Pour masquer un skill sans le modifier, utilise
-  `skillOverrides` dans les settings.
+- **Démarrer la mémoire** : dis « retiens que… » ; `remember` crée `.claude/memory/` au besoin.
+- **Masquer un skill d'O2** : `skillOverrides` dans les settings (voir
+  [docs/personnaliser.md](docs/personnaliser.md)). Pour le remplacer, donne un autre nom à ta
+  version : un skill du même nom ne gagne pas toujours (en mode local, les skills O2 sont
+  personnels et passent avant ceux du projet).
+- **Remplacer un agent d'O2** : un agent du même nom dans `.claude/agents/` du projet a priorité.
 - **Rendre les tests obligatoires avant de finir** : ajoute un hook `Stop` au projet, voir
   [docs/personnaliser.md](docs/personnaliser.md).
 - **Ignorer `HANDOFF.md`** : ajoute-le au `.gitignore` du projet.
@@ -351,7 +370,8 @@ O2 ne les réécrit pas : elles sont maintenues par Anthropic et bien faites.
 | Pas de hooks dans un thread de Projet | Normal : les threads de Projet n'exécutent pas les hooks des repos. Utilise le plugin (mode B) sur claude.ai/customize/plugins |
 | Skills en double (`handoff` et `o2:handoff`) | Deux modes actifs en même temps. Garde-en un seul |
 | Les skills O2 n'apparaissent pas dans un thread | Thread trop ancien ou environnement auto-hébergé : démarre un nouveau thread |
-| Un skill O2 masque un skill de ton projet | Les noms entrent en conflit ; renomme le tien ou utilise `skillOverrides` |
+| Un skill O2 masque un skill de ton projet | Même nom : renomme le tien, ou masque celui d'O2 avec `skillOverrides` |
+| `pickup` ne trouve pas de `HANDOFF.md` dans un nouveau thread cloud | Le fichier n'avait pas été commité : `handoff` le commite désormais sur la branche de travail en cloud |
 | `install.sh` refuse de démarrer | Installe `jq` |
 | Un hook bloque une commande légitime | Lance-la toi-même dans le terminal, ou adapte [hooks/scripts/guard-bash.sh](hooks/scripts/guard-bash.sh) |
 | Claude ignore une règle | Vérifie `/context`. Si la règle doit être absolue, transforme-la en hook ou en règle `deny` |

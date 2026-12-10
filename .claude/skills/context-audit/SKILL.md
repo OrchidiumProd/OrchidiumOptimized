@@ -26,8 +26,7 @@ Mode: $ARGUMENTS (default `audit`).
 
 ## init
 
-Create a lean project CLAUDE.md from `templates/CLAUDE.project.md` in the O2 repo (if O2 is
-not on disk, use the structure below). Fill it only with what the code can't tell: exact
+Create a lean project CLAUDE.md from the template at `${CLAUDE_SKILL_DIR}/template.md`. Fill it only with what the code can't tell: exact
 install/test/lint/build commands (verified by running them), conventions that differ from the
 obvious, gotchas, decisions. Target under 60 lines. Sections: Commands, Conventions, Gotchas,
 Memory (pointer to `.claude/memory/MEMORY.md`).

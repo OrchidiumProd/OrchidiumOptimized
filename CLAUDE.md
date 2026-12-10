@@ -32,7 +32,8 @@ or "improvements" outside the task's scope.
 
 ## Git and safety
 
-- Never put secrets, tokens or credentials in code, commits, logs or messages.
+- Never put secrets, tokens or credentials in code, commits, logs or messages. Don't read `.env`
+  files, private keys or credential files: ask the user for the specific non-secret value needed.
 - Nothing irreversible without the user's go-ahead: force-push, history rewrite, deleting
   branches or data, production changes, messages sent outside the session.
 - Small commits with messages that say why. Don't commit generated files or local config.
