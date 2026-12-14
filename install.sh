@@ -89,27 +89,33 @@ if [ "$MODE" = "uninstall" ]; then
   if [ -f "$CLAUDE_DIR/CLAUDE.md" ]; then
     backup "$CLAUDE_DIR/CLAUDE.md"
     [ -z "$DRY" ] && { strip_block "$CLAUDE_DIR/CLAUDE.md" > "$CLAUDE_DIR/CLAUDE.md.tmp" && mv "$CLAUDE_DIR/CLAUDE.md.tmp" "$CLAUDE_DIR/CLAUDE.md"; }
+    # O2 created it: don't leave an empty file behind
+    [ -z "$DRY" ] && [ ! -s "$CLAUDE_DIR/CLAUDE.md" ] && rm -f "$CLAUDE_DIR/CLAUDE.md"
   fi
   if [ -f "$CLAUDE_DIR/settings.json" ]; then
     backup "$CLAUDE_DIR/settings.json"
     if [ -z "$DRY" ]; then
       added='{}'; jq -e . "$CLAUDE_DIR/.o2-added-keys" >/dev/null 2>&1 && added="$(cat "$CLAUDE_DIR/.o2-added-keys")"
+      deny='[]'; jq -e 'type == "array"' "$CLAUDE_DIR/.o2-added-deny" >/dev/null 2>&1 && deny="$(cat "$CLAUDE_DIR/.o2-added-deny")"
       # remove a key O2 added only if it still holds the value O2 set (v1.1 stored a bare list of keys)
-      strip_o2_hooks "$CLAUDE_DIR/settings.json" | jq --argjson k "$added" '
+      strip_o2_hooks "$CLAUDE_DIR/settings.json" | jq --argjson k "$added" --argjson deny "$deny" '
         (if ($k | type) == "array" then ($k | map({key: ., value: null}) | from_entries) else $k end) as $k
         | reduce ($k | to_entries[]) as $e (.;
             if has($e.key) and ($e.value == null and $e.key != "statusLine" or .[$e.key] == $e.value)
-            then del(.[$e.key]) else . end)' > "$CLAUDE_DIR/settings.json.tmp" \
+            then del(.[$e.key]) else . end)
+        | if .permissions.deny then .permissions.deny -= $deny else . end
+        | if .permissions.deny == [] then del(.permissions.deny) else . end
+        | if .permissions == {} then del(.permissions) else . end' > "$CLAUDE_DIR/settings.json.tmp" \
         && mv "$CLAUDE_DIR/settings.json.tmp" "$CLAUDE_DIR/settings.json" \
         || { rm -f "$CLAUDE_DIR/settings.json.tmp"
              echo "O2: could not update $CLAUDE_DIR/settings.json (is it valid JSON?). Its O2 hooks still point at $DEST, so O2 was left in place. Fix the file and re-run --uninstall." >&2
              exit 1; }
-      rm -f "$CLAUDE_DIR/.o2-added-keys"
+      rm -f "$CLAUDE_DIR/.o2-added-keys" "$CLAUDE_DIR/.o2-added-deny"
     fi
   fi
   remove_marked_items ""
   run rm -rf "$DEST"
-  log "done. Permission deny rules were left in settings.json; backups in $BACKUP (if any)."
+  log "done. Backups in $BACKUP (if any)."
   exit 0
 fi
 
@@ -181,6 +187,10 @@ if [ -f "$CLAUDE_DIR/settings.json" ]; then
 else
   current='{}'
 fi
+# rules that older O2 versions added and this one dropped (they also hid .env.example)
+if [ -n "$upgrading" ]; then
+  current="$(printf '%s' "$current" | jq 'if .permissions.deny then .permissions.deny -= ["Read(**/.env.*)", "Edit(**/.env.*)"] else . end')"
+fi
 merged="$(jq -n --argjson cur "$current" --argjson o2 "$o2_settings" '
   $cur
   | .permissions.deny = ((($cur.permissions.deny // []) + $o2.permissions.deny) | unique)
@@ -193,15 +203,26 @@ if [ -n "$DRY" ]; then echo "[dry-run] would write settings.json:"; echo "$merge
   echo "$merged" > "$CLAUDE_DIR/settings.json"
   # remember the top-level keys O2 added and their values, so --uninstall removes them only if
   # unchanged. On an upgrade from a version that kept no record, keys equal to O2's value count.
+  # A key whose value differs from O2's default is the user's: never recorded.
   rec="$CLAUDE_DIR/.o2-added-keys"
-  if jq -e 'type == "array"' "$rec" >/dev/null 2>&1; then # v1.1 record: exactly those keys
-    jq --argjson new "$merged" 'map(select(. as $k | $new | has($k))) | map({key: ., value: $new[.]}) | from_entries' "$rec" > "$rec.tmp" && mv "$rec.tmp" "$rec"
+  defaults="$(jq -n --argjson o2 "$o2_settings" '{statusLine: $o2.statusLine, autoMemoryEnabled: true, "$schema": $o2["$schema"]}')"
+  if jq -e 'type == "array"' "$rec" >/dev/null 2>&1; then # v1.1 record: those keys, if still O2's value
+    jq --argjson new "$merged" --argjson def "$defaults" \
+      'map(select(. as $k | $new | has($k) and .[$k] == $def[$k])) | map({key: ., value: $new[.]}) | from_entries' "$rec" > "$rec.tmp" && mv "$rec.tmp" "$rec"
   elif ! jq -e 'type == "object"' "$rec" >/dev/null 2>&1; then
-    jq -n --argjson cur "$current" --argjson new "$merged" --arg up "$upgrading" '
+    jq -n --argjson cur "$current" --argjson new "$merged" --argjson def "$defaults" --arg up "$upgrading" '
       ["statusLine","autoMemoryEnabled","$schema"]
-      | map(select(. as $k | ($cur | has($k) | not) or ($up != "" and $cur[$k] == $new[$k])))
+      | map(select(. as $k | ($cur | has($k) | not) or ($up != "" and $cur[$k] == $def[$k])))
       | map({key: ., value: $new[.]}) | from_entries' > "$rec"
   fi
+  # deny rules O2 added (not ones you already had), so --uninstall removes only those
+  # (an upgrade from a version that kept no record adopts O2's rules, which it had added)
+  drec="$CLAUDE_DIR/.o2-added-deny"; prev='[]'; adopt=""
+  if [ -f "$drec" ]; then jq -e 'type == "array"' "$drec" >/dev/null 2>&1 && prev="$(cat "$drec")"
+  elif [ -n "$upgrading" ]; then adopt=1; fi
+  jq -n --argjson cur "$current" --argjson o2 "$o2_settings" --argjson prev "$prev" --arg adopt "$adopt" \
+    '(($o2.permissions.deny - ($cur.permissions.deny // [])) + $prev
+      + (if $adopt != "" then $o2.permissions.deny else [] end)) | unique' > "$drec"
 fi
 log "settings.json merged"
 

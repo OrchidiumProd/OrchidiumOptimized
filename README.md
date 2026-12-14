@@ -67,8 +67,10 @@ même temps, les skills apparaissent en double (`handoff` et `o2:handoff`).
    skills et ses agents, à côté du repo sur lequel tu travailles.
 
 À savoir : dans un thread de Projet, **les hooks et les settings des repos ne s'exécutent pas**
-(c'est une règle de Claude Code, pas d'O2). Pour les avoir aussi, ajoute le plugin (mode B) via
-claude.ai/customize/plugins, mais retire alors O2 des repos du Projet pour éviter les doublons.
+(c'est une règle de Claude Code, pas d'O2). Pour les avoir aussi, lance `install.sh` depuis le
+**script de setup de l'environnement cloud** (mode C, voir plus bas) : il installe O2 au niveau
+utilisateur, hooks compris, au démarrage de chaque thread. Tu peux alors retirer O2 des repos du
+Projet, pour ne pas charger son CLAUDE.md deux fois.
 
 ### Mode B : installer le plugin
 
@@ -247,7 +249,7 @@ Tu peux les appeler explicitement : « demande au scout où on gère l'authentif
 | --- | --- | --- |
 | `session-context` | Démarrage, reprise, après `/clear` et compaction | Donne à Claude branche, fichiers modifiés, présence d'un `HANDOFF.md`, index mémoire (et, en mode plugin, le CLAUDE.md d'O2) |
 | `compact-guide` | Avant une compaction | Dit quoi garder dans le résumé : objectif, décisions, fichiers, commandes, prochaines étapes |
-| `guard-bash` | Avant chaque commande shell | Bloque une suppression récursive de `/`, `~`, `$HOME`, du dossier courant, de `..`, `*` ou d'un dossier système (même au milieu d'autres cibles, écrits `/./`, `$PWD` ou en chemin complet), le force-push ou la suppression de main/master (y compris `HEAD` depuis main), et la lecture ou la copie de secrets via le shell (`cat`, `grep`, `sed`, `cp .env`…), y compris derrière `bash -c` ou `-lc`, `eval`, `sudo -u`, `env`, `xargs`, `timeout`, `\rm`, `( … )` ou `$( … )` ; demande confirmation pour `git reset --hard`, `git clean -f`, `branch -D`, `checkout -- .`, un `find . -delete` sans filtre et tout force-push. C'est un filet de sécurité contre les erreurs, pas une barrière contre un contournement délibéré |
+| `guard-bash` | Avant chaque commande shell | Bloque une suppression récursive de `/`, `~`, `$HOME`, du dossier courant, de `..`, `*` ou d'un dossier système (même au milieu d'autres cibles, écrits `/./`, `$PWD` ou en chemin complet), le force-push ou la suppression de main/master (y compris `HEAD` depuis main), et la lecture ou la copie de secrets via le shell (`cat`, `grep`, `sed`, `cp .env`…), y compris derrière `bash -c` ou `-lc`, `eval`, `sudo -u`, `env`, `xargs`, `timeout`, `\rm`, `( … )` ou `$( … )` ; demande confirmation pour `git reset --hard`, `git clean -f`, `branch -D`, `checkout -- .`, un `find . -delete` sans filtre et tout force-push. C'est un filet de sécurité contre les erreurs, pas une barrière contre un contournement délibéré : les globs (`cat .e*`), les variables (`f=.env; cat $f`), les substitutions et le code d'autres langages (`python3 -c 'open(".env")'`) ne sont pas analysés. Le texte entre guillemets (message de commit, motif de `grep`) n'est pas pris pour un fichier |
 | `guard-secrets` | Avant lecture ou écriture d'un fichier (notebooks compris) | Bloque `.env`, `*.pem`, `*.key`, clés SSH privées, credentials ; `.env.example` et les clés publiques `.pub` restent lisibles |
 | `auto-format` | Après chaque édition | Formate le fichier seulement si le projet est configuré pour ce formateur : Prettier local, Ruff ou Black configurés dans `pyproject.toml`, gofmt avec `go.mod`, rustfmt avec `Cargo.toml`, shfmt avec `.editorconfig` |
 | `notify` | Quand Claude attend ou a fini | Notification bureau (macOS, Linux) ; rien dans le cloud |
@@ -291,9 +293,11 @@ Bonnes pratiques :
 - Une règle que chaque session doit connaître (une commande, une contrainte forte) → une ligne
   dans le CLAUDE.md du projet.
 - Jamais de secret ni de donnée personnelle en mémoire.
-- Pour améliorer O2, lance `/o2-review` dans une session sur ce repo : il rassemble les
-  `o2-feedback.md` de tes projets (en local et sur GitHub), les trie et propose un correctif
-  testé par problème. En cloud, `prove-done` commite le fichier sur la branche de travail ; il
+- Pour améliorer O2, lance `/o2-review` dans une session **locale** sur ce repo : il rassemble
+  les `o2-feedback.md` de tes projets (en local et sur GitHub, via
+  [tools/collect-feedback.sh](tools/collect-feedback.sh)), les trie et propose un correctif
+  testé par problème. Depuis un thread de Projet, `gh` ne voit que les repos du Projet. Claude
+  peut lancer le script de collecte lui-même : il ne fait que lire. En cloud, `prove-done` commite le fichier sur la branche de travail ; il
   n'est vu par la recherche GitHub qu'une fois la branche fusionnée.
 
 ## 7. Contexte et tokens au quotidien
@@ -371,13 +375,14 @@ O2 ne les réécrit pas : elles sont maintenues par Anthropic et bien faites.
   [docs/personnaliser.md](docs/personnaliser.md).
 - **Ignorer `HANDOFF.md`** : ajoute-le au `.gitignore` du projet. En local, il reste ainsi hors
   de git ; en cloud, `handoff` le force (`git add -f`) sur la branche de travail pour qu'il
-  survive à la session, et `finish-branch` le retire avant la PR.
+  survive à la session, et Claude le retire (`git rm`) avant toute PR (`handoff`, `prove-done`,
+  `finish-branch`).
 
 ## 11. Limites connues et dépannage
 
 | Symptôme | Cause et solution |
 | --- | --- |
-| Pas de hooks dans un thread de Projet | Normal : les threads de Projet n'exécutent pas les hooks des repos. Utilise le plugin (mode B) sur claude.ai/customize/plugins |
+| Pas de hooks dans un thread de Projet | Normal : les threads de Projet n'exécutent pas les hooks des repos. Lance `install.sh` depuis le script de setup de l'environnement cloud (mode C) ; `self-check` confirme le résultat |
 | Skills en double (`handoff` et `o2:handoff`) | Deux modes actifs en même temps. Garde-en un seul |
 | Les skills O2 n'apparaissent pas dans un thread | Thread trop ancien ou environnement auto-hébergé : démarre un nouveau thread |
 | Un skill O2 masque un skill de ton projet | Même nom : renomme le tien, ou masque celui d'O2 avec `skillOverrides` |

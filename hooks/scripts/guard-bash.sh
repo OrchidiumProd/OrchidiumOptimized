@@ -105,6 +105,7 @@ check_git() { # args after git
       if [ -n "$force" ] || [ -n "$lease" ]; then ask_reason="O2 guard: force push rewrites remote history. Confirm it is intended."; fi ;;
     reset) for a in ${rest[@]+"${rest[@]}"}; do [ "$a" = "--hard" ] && ask_reason="O2 guard: git reset --hard discards uncommitted work. Confirm it is intended."; done ;;
     clean) for a in ${rest[@]+"${rest[@]}"}; do [[ "$a" =~ ^-[a-zA-Z]*f ]] && ask_reason="O2 guard: git clean -f deletes untracked files. Confirm it is intended."; done ;;
+    stash) case "${rest[0]:-}" in drop|clear) ask_reason="O2 guard: git stash ${rest[0]} deletes stashed work for good. Confirm it is intended." ;; esac ;;
     branch) for a in ${rest[@]+"${rest[@]}"}; do [ "$a" = "-D" ] && ask_reason="O2 guard: git branch -D deletes a branch even if unmerged. Confirm it is intended."; done ;;
     checkout|restore)
       local saw_dd=""
@@ -129,27 +130,53 @@ wrapper_value_opts() {
   esac
 }
 
-check_secret_args() { # prog, args: deny if a secret file is read, copied or sourced
-  local prog="$1" w skip_next="" i=0 last
+check_secret_args() { # prog, args: deny if a secret file is read, copied, sourced or sent
+  local prog="$1" w prev="" skip_next="" skip_pattern="" i=0 last
   shift
   case "$SECRET_SAFE" in *" $prog "*) return 0 ;; esac
-  if [ "$prog" = "git" ]; then case "${1:-}" in rm|mv|status|check-ignore|ls-files) return 0 ;; esac; fi
+  case "$prog" in
+    grep|egrep|fgrep|rg|ag|sed|awk|gawk|mawk|jq|yq) skip_pattern=1 ;; # first operand is a pattern or script
+    git) # only subcommands that print file content; rev:path names a file too
+      while [ $# -gt 0 ]; do
+        case "$1" in -C|-c|--git-dir|--work-tree|--namespace) shift; [ $# -gt 0 ] && shift ;; -*) shift ;; *) break ;; esac
+      done
+      case "${1:-}" in show|diff|blame|cat-file|log|grep|archive) ;; *) return 0 ;; esac ;;
+  esac
   last=$#
   for w in "$@"; do
     i=$((i+1))
-    if [ -n "$skip_next" ]; then skip_next=""; continue; fi
+    if [ -n "$skip_next" ]; then skip_next=""; prev="$w"; continue; fi
     case "$w" in
-      ">"|">>"|"1>"|"2>"|"&>") skip_next=1; continue ;; # write target
-      ">"*|[12]">"*|"&>"*) continue ;;
-      "<") continue ;;
+      *" "*|*"	"*) # quoted text: a command string after -c/--run/-S or for watch, else a message or pattern
+        skip_pattern=""
+        if [ "$prog" = "watch" ] || [[ "$prev" =~ ^(-[a-zA-Z]*c|-S|--split-string|--run|--command)$ ]]; then
+          check_command "$w"
+        elif [[ "$w" == */* ]] && is_secret_path "$w"; then
+          decide deny "O2 guard: reading or sending ${w##*/} through the shell is blocked (secret file). Ask the user for the specific value you need."
+        fi
+        prev="$w"; continue ;;
+      ">"|">>"|"1>"|"2>"|"&>"|"<<"|"<<<"|"<<-") skip_next=1; prev="$w"; continue ;; # write target or heredoc
+      ">"*|[12]">"*|"&>"*|"<<"*) prev="$w"; continue ;;
+      "<") prev="$w"; continue ;;
       "<"*) w="${w#<}" ;;
+      --env-file|--env) skip_next=1; prev="$w"; continue ;; # loaded by the program, not printed
+      --env-file=*|--env=*) prev="$w"; continue ;;
+      -e|--regexp|--expression) skip_pattern=""; skip_next=1; prev="$w"; continue ;; # a pattern follows
+      -f|--file) skip_pattern=""; prev="$w"; continue ;; # a file follows: checked
       -*=*) w="${w#*=}" ;;
-      -*) continue ;;
+      --*) prev="$w"; continue ;;
+      -??*) w="${w:2}" ;; # value glued to a short option: -d@.env, -T.env
+      -*) prev="$w"; continue ;;
+      *)
+        if [ -n "$skip_pattern" ]; then skip_pattern=""; prev="$w"; continue; fi ;;
     esac
+    prev="$w"
+    case "$w" in @*) w="${w#@}" ;; *=@*) w="${w#*=@}" ;; *=\<*) w="${w#*=<}" ;; esac
+    [ "$prog" = "git" ] && w="${w#*:}"
     # cp/mv/install/ln: the last argument is a destination, not something read
     case "$prog" in cp|mv|install|ln) [ "$i" -eq "$last" ] && continue ;; esac
     if is_secret_path "$w"; then
-      decide deny "O2 guard: reading ${w##*/} through the shell is blocked (secret file). Ask the user for the specific value you need."
+      decide deny "O2 guard: reading or sending ${w##*/} through the shell is blocked (secret file). Ask the user for the specific value you need."
     fi
   done
 }
@@ -190,10 +217,37 @@ check_command() {
   done <<< "$(split_command "$1")"
 }
 
+# split_words: the words of one simple command, one per line, with quotes and backslashes
+# removed. A quoted string stays one word, spaces included.
+split_words() {
+  printf '%s' "$1" | awk '
+    BEGIN { RS = "\001" }
+    {
+      n = length($0); w = ""; inw = 0; sq = 0; dq = 0
+      for (i = 1; i <= n; i++) {
+        c = substr($0, i, 1)
+        if (sq) { if (c == "\047") sq = 0; else w = w c; continue }
+        if (dq) {
+          if (c == "\"") dq = 0
+          else if (c == "\\" && i < n) { i++; w = w substr($0, i, 1) }
+          else w = w c
+          continue
+        }
+        if (c == " " || c == "\t" || c == "\n") { if (inw) { print w; w = ""; inw = 0 }; continue }
+        inw = 1
+        if (c == "\047") sq = 1
+        else if (c == "\"") dq = 1
+        else if (c == "\\") { if (i < n) { i++; w = w substr($0, i, 1) } }
+        else w = w c
+      }
+      if (inw) print w
+    }'
+}
+
 check_segment() {
-  local seg="$1" words=() w wrap="" vopts
-  seg="${seg//\"/}"; seg="${seg//\'/}"; seg="${seg//\\/}"
-  read -r -a words <<< "$seg"
+  local words=() w wrap="" vopts
+  while IFS= read -r w; do words+=("$w"); done <<< "$(split_words "$1")"
+  [ ${#words[@]} -eq 1 ] && [ -z "${words[0]}" ] && return 0
   # skip env assignments and wrappers (with the values of their options)
   while [ ${#words[@]} -gt 0 ]; do
     w="${words[0]}"
@@ -217,12 +271,17 @@ check_segment() {
     esac
   done
   [ ${#words[@]} -eq 0 ] && return 0
+  # a whole command passed as one quoted word (env -S "cmd", or a quoted command line)
+  case "${words[0]}" in *" "*) check_command "${words[0]}"; return ;; esac
   local prog="${words[0]##*/}"
   case "$prog" in
     bash|sh|zsh|dash|ksh)
       local i
       for ((i=1; i<${#words[@]}; i++)); do
-        if [[ "${words[$i]}" =~ ^-[a-zA-Z]*c[a-zA-Z]*$ ]]; then check_command "${words[*]:$((i+1))}"; return; fi
+        if [[ "${words[$i]}" =~ ^-[a-zA-Z]*c[a-zA-Z]*$ ]]; then
+          i=$((i+1)); [ "${words[$i]:-}" = "--" ] && i=$((i+1))
+          [ $i -lt ${#words[@]} ] && check_command "${words[$i]}"; return
+        fi
       done ;;
     eval) check_command "${words[*]:1}"; return ;;
     rm) check_rm "${words[@]:1}" ;;

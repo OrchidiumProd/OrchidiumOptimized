@@ -15,8 +15,8 @@ jobs:
 
       - name: Shell syntax and lint
         run: |
-          bash -n install.sh hooks/scripts/*.sh settings/statusline.sh tests/*.sh
-          shellcheck -S warning install.sh hooks/scripts/*.sh settings/statusline.sh tests/*.sh
+          bash -n install.sh hooks/scripts/*.sh settings/statusline.sh tests/*.sh tools/*.sh
+          shellcheck -S warning install.sh hooks/scripts/*.sh settings/statusline.sh tests/*.sh tools/*.sh
 
       - name: JSON files are valid
         run: jq empty hooks/hooks.json settings/settings.user.json .claude/settings.json .claude-plugin/*.json
@@ -33,6 +33,16 @@ jobs:
 
       - name: Installer tests
         run: tests/install.sh
+
+      - name: Tool tests
+        run: tests/tools.sh
+
+      - name: No HANDOFF.md in a pull request
+        if: github.event_name == 'pull_request'
+        run: |
+          if git diff --name-only --diff-filter=d "origin/${{ github.base_ref }}"...HEAD | grep -qx HANDOFF.md; then
+            echo "HANDOFF.md is session state: git rm it before merging."; exit 1
+          fi
 
       - name: Plugin version bumped when plugin files change
         if: github.event_name == 'pull_request'

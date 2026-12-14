@@ -36,12 +36,12 @@ is_secret_path() {
   name="${path##*/}"
   case "$name" in
     .env.example|.env.sample|.env.template|.env.dist|*.example|*.sample|*.pub|known_hosts|known_hosts.old|authorized_keys) return 1 ;;
-    .env|.env.*|*.pem|*.key|*.p12|*.pfx|*.keystore|*.jks) return 0 ;;
+    .env|.env.*|.envrc|*.pem|*.key|*.p12|*.pfx|*.keystore|*.jks|*.tfvars|*.tfvars.json) return 0 ;;
     id_rsa|id_dsa|id_ecdsa|id_ed25519|credentials|credentials.json|.netrc|.pgpass|.npmrc|.pypirc) return 0 ;;
   esac
   case "$path" in
     */.ssh/config|.ssh/config) return 1 ;;
-    */.aws/credentials|*/.ssh/*|.ssh/*|*/.gnupg/*) return 0 ;;
+    */.aws/credentials|*/.ssh/*|.ssh/*|*/.gnupg/*|*/.kube/config|*/.docker/config.json|*/.config/gh/hosts.yml) return 0 ;;
   esac
   return 1
 }
