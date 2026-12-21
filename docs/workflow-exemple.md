@@ -17,6 +17,10 @@ Claude (skill `clarify`) lit rapidement le code de facturation, puis :
 Après ta réponse, Claude écrit `docs/specs/2026-12-10-export-csv.md` (objectif, périmètre,
 contraintes, critères d'acceptation).
 
+Le projet et sa techno ne sont pas nouveaux, donc `equip` ne se lance pas. Sur un projet neuf,
+Claude aurait proposé ici 0 à 3 skills adaptés (par exemple un skill de tests pour le framework),
+avec leur source, et attendu ton accord avant de les installer dans le projet.
+
 ## 2. Planifier
 
 > Toi : Ok, fais le plan.

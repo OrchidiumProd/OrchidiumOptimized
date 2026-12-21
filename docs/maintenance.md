@@ -14,6 +14,7 @@ settings/                  # modèle de settings utilisateur + statusline (mode 
 tests/                     # tests des hooks, de l'installeur et des outils (lancés par la CI)
 tools/                     # outils de maintenance (collecte des o2-feedback.md)
 .github/workflows/ci.yml   # CI : syntaxe, shellcheck, JSON, frontmatter, tests, version
+.github/                   # CONTRIBUTING, SECURITY, code de conduite, modèles d'issue et de PR, dependabot
 install.sh                 # installation locale (mode C)
 docs/                      # guides détaillés (non chargés par Claude)
 ```
@@ -30,7 +31,10 @@ pour le faire en local :
   de garde-fou, dangereux et légitime).
 - `shellcheck -S warning install.sh hooks/scripts/*.sh settings/statusline.sh tests/*.sh tools/*.sh`
 - `jq empty hooks/hooks.json settings/settings.user.json .claude/settings.json .claude-plugin/*.json`
-- `claude plugin validate .` passe (l'avertissement sur le CLAUDE.md à la racine est attendu).
+- `claude plugin validate .` passe. L'avertissement `ICON_MISSING` est attendu : il ne compte
+  que pour une publication dans l'annuaire des plugins.
+- Si O2 est aussi installé en mode C sur ta machine, les garde-fous tournent deux fois quand tu
+  ouvres ce repo (son `.claude/settings.json` et `~/.claude/settings.json`) : c'est sans danger.
 - Mesurer ce qui est toujours chargé : `wc -l CLAUDE.md .claude/rules/*.md`.
 - Incrémenter `version` dans `.claude-plugin/plugin.json` dès qu'un fichier du plugin change
   (la CI le vérifie), sinon les installations plugin ne se mettent pas à jour.

@@ -14,3 +14,5 @@ Subagents cost tokens and start without your context. Use them for what they are
   for judgment.
 - Parallel agents that edit code must not touch the same files; use worktree isolation otherwise.
 - Treat a subagent's report as a claim: spot-check what matters before relying on it.
+- If the environment or the user limits subagents (some hosted sessions allow them only on
+  request), that wins: do the work inline, keep outputs filtered, and suggest the agent instead.

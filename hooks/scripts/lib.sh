@@ -38,6 +38,7 @@ is_secret_path() {
     .env.example|.env.sample|.env.template|.env.dist|*.example|*.sample|*.pub|known_hosts|known_hosts.old|authorized_keys) return 1 ;;
     .env|.env.*|.envrc|*.pem|*.key|*.p12|*.pfx|*.keystore|*.jks|*.tfvars|*.tfvars.json) return 0 ;;
     id_rsa|id_dsa|id_ecdsa|id_ed25519|credentials|credentials.json|.netrc|.pgpass|.npmrc|.pypirc) return 0 ;;
+    .git-credentials|.credentials.json|application_default_credentials.json|*service-account*.json|*service_account*.json) return 0 ;;
   esac
   case "$path" in
     */.ssh/config|.ssh/config) return 1 ;;

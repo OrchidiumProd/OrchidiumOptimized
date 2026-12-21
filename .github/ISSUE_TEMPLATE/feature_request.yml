@@ -1,0 +1,22 @@
+name: Idée
+description: Proposer une amélioration ou un nouveau skill, agent ou hook.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Le problème
+      description: Ce qui gêne ou manque aujourd'hui, avec un exemple concret.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: La proposition
+    validations:
+      required: true
+  - type: textarea
+    id: cost
+    attributes:
+      label: Coût en contexte
+      description: O2 vise à économiser le contexte. Ce que l'idée ajouterait à ce qui est chargé à chaque session, si elle ajoute quelque chose.
