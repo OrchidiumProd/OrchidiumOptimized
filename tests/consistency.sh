@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# O2 consistency tests: the skill and agent lists copied by hand into the docs match the
+# folders, and the version is the same in plugin.json, the setup script line and the CHANGELOG.
+# Usage: tests/consistency.sh   (exit 0 = all pass)
+set -u
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT" || exit 1
+pass=0; fail=0
+
+sorted() { tr ' ,' '\n\n' | sed '/^$/d' | sort -u; }
+names() { grep -o '`/\{0,1\}[a-z0-9-]*[` ]' | tr -d '`/ ' | sorted; } # `name`, `/name` or `/name <arg>`
+same() { # label, expected list, actual list
+  if [ "$2" = "$3" ]; then pass=$((pass+1)); return; fi
+  fail=$((fail+1)); echo "FAIL: $1"
+  diff <(printf '%s\n' "$2") <(printf '%s\n' "$3") | grep '^[<>]' | sed 's/^</  missing:/; s/^>/  unknown:/'
+}
+between() { sed -n "/$2/,/$3/p" "$1"; } # file, start regex, end regex (inclusive)
+
+skills="$(for d in .claude/skills/*/; do basename "$d"; done | sorted)"
+agents="$(for f in .claude/agents/*.md; do basename "$f" .md; done | sorted)"
+both="$(printf '%s\n%s\n' "$skills" "$agents" | sorted)"
+
+# 1. CLAUDE.md toolbox
+same "CLAUDE.md toolbox skills" "$skills" "$(between CLAUDE.md '^Skills:' '^$' | names)"
+same "CLAUDE.md toolbox agents" "$agents" "$(between CLAUDE.md '^Agents:' '^$' | names)"
+# 2. self-check, step 2
+same "self-check step 2 skills and agents" "$both" "$(between .claude/skills/self-check/SKILL.md '^2\. \*\*Skills and agents' '^3\. ' | sed '$d' | names)"
+# 3. README diagram
+mermaid() { grep -m1 "^ *A --> $1\[" README.md | sed 's/^[^"]*"//; s/"\].*//; s/^.*(à la demande)//; s/^.*(isolés)//; s/<br\/>/ /g'; }
+same "README diagram skills" "$skills" "$(mermaid S | sorted)"
+same "README diagram agents" "$agents" "$(mermaid G | sorted)"
+# 4. README counts
+counts="$(sed -n 's/^\([0-9]*\) skills, \([0-9]*\) sous-agents.*/\1 \2/p' README.md | head -1)"
+same "README counts (skills agents)" "$(printf '%s %s' "$(printf '%s\n' "$skills" | wc -l | tr -d ' ')" "$(printf '%s\n' "$agents" | wc -l | tr -d ' ')")" "$counts"
+# 5. README catalogue
+table() { between README.md "$1" "$2" | sed -n 's/^| `\([a-z0-9-]*\)` |.*/\1/p' | sorted; }
+same "README catalogue skills" "$skills" "$(table '^### Skills' '^### Sous-agents')"
+same "README catalogue agents" "$agents" "$(table '^### Sous-agents' '^### Hooks')"
+# 6. plugin.json agents
+same "plugin.json agents" "$agents" "$(jq -r '.agents[]' .claude-plugin/plugin.json | sed 's#.*/##; s#\.md$##' | sorted)"
+same "plugin.json agent paths exist" "ok" "$(jq -r '.agents[]' .claude-plugin/plugin.json | while read -r p; do [ -f "$p" ] || echo "missing $p"; done | grep . || echo ok)"
+
+# Version: the cloud setup line clones the tag of the current version, which has a CHANGELOG entry.
+version="$(jq -r .version .claude-plugin/plugin.json)"
+for f in README.md install.sh; do
+  line="$(grep -m1 'git clone.*/tmp/o2' "$f")"
+  same "$f setup line clones tag v$version" "--branch v$version" "$(printf '%s' "$line" | grep -o -- '--branch v[0-9.]*')"
+  same "$f setup line removes /tmp/o2 first" "yes" "$(printf '%s' "$line" | grep -q 'rm -rf /tmp/o2 &&' && echo yes)"
+done
+same "CHANGELOG.md has an entry for $version" "yes" "$(grep -q "^## \[\{0,1\}$version\]\{0,1\}" CHANGELOG.md 2>/dev/null && echo yes)"
+
+echo "consistency: $pass passed, $fail failed"
+[ "$fail" -eq 0 ]
