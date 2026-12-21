@@ -1,0 +1,51 @@
+# Changelog
+
+Les versions d'O2. Chaque version publiée a un tag `vX.Y.Z` sur `main`, que le script de setup
+cloud clone (voir le README, mode C).
+
+## [1.5.0] - 2026-12-21
+
+- Tests des 4 hooks qui n'en avaient pas : `session-context.sh` (dont `--guidelines`, qui
+  charge le CLAUDE.md en mode plugin), `auto-format.sh`, `compact-guide.sh` et `notify.sh`.
+- `tests/consistency.sh` : la liste des skills et des agents est la même dans le CLAUDE.md,
+  `self-check`, le schéma, le compte et le catalogue du README, et `plugin.json`. Il vérifie
+  aussi que la ligne de setup cloud clone le tag de la version courante.
+- `tests/all.sh` : une seule commande pour tout vérifier, en local comme en CI. Sans
+  `shellcheck` installé, il le saute avec un avertissement (sauf en CI, où il échoue).
+- Le script de setup cloud clone un tag de version (`--branch v1.5.0`) au lieu de `main`.
+- Ajout de ce CHANGELOG.
+- Retours sur O2 : `prove-done` n'écrit plus `.claude/memory/o2-feedback.md` dans les projets.
+  Il propose d'ouvrir une issue sur le repo O2, seulement avec l'accord de l'utilisateur.
+  `/o2-review` lit ces issues (et encore les anciens fichiers `o2-feedback.md`).
+- `clarify` propose `equip` au lieu de le lancer d'office.
+
+## [1.4.1] - 2026-12-21
+
+Correctifs de la relecture v1.4 : l'outil Grep est surveillé par le garde-fou des secrets,
+`scp`, `sftp`, `docker cp` et `$(<fichier)` sont bloqués sur un secret, une recherche récursive
+demande confirmation quand un secret est dans le dossier, de nouveaux fichiers d'identifiants
+sont reconnus, `rm -rf .git` et `rm -rf ~/.claude` demandent confirmation. `equip` ne cite plus
+de nom de marketplace et copie les skills dans le projet en thread de Projet. Documentation.
+
+## [1.4.0] - 2026-12-21
+
+Skill `equip` : au cadrage, trouver, vérifier et installer les 0 à 3 skills utiles au projet.
+
+## [1.3.0] - 2026-12-14
+
+Garde-fous sans faux positifs sur le texte cité, nouveaux chemins d'exfiltration fermés, mise à
+jour de l'installation plus sûre.
+
+## [1.2.0] - 2026-12-10
+
+Contournements des garde-fous corrigés, circuit `HANDOFF.md` et désinstallation réparés, skill
+`o2-review`.
+
+## [1.1.0] - 2026-12-10
+
+Garde-fous et installeur renforcés, persistance en cloud, tests et CI, `self-check`, journal de
+frictions, licence.
+
+## [1.0.0] - 2026-12-10
+
+Première version : CLAUDE.md, règles, skills, agents, hooks, plugin, installeur et guide.
