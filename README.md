@@ -43,8 +43,8 @@ flowchart TB
 L'idée directrice : **peu de choses toujours chargées, beaucoup de choses disponibles à la
 demande, et des garde-fous automatiques pour ce qui ne doit jamais être oublié.**
 
-Coût fixe mesuré : environ 1 550 tokens pour le CLAUDE.md et les règles, plus environ 750 tokens
-pour les descriptions des skills et agents (mesure `claude plugin details`). Les hooks ne coûtent
+Coût fixe mesuré : environ 1 600 tokens pour le CLAUDE.md et les règles, plus environ 810 tokens
+pour les descriptions des skills et agents (environ 4 caractères par token). Les hooks ne coûtent
 rien en contexte.
 
 ## 2. Démarrage rapide
@@ -66,8 +66,9 @@ même temps, les skills apparaissent en double (`handoff` et `o2:handoff`).
 3. C'est tout : chaque nouveau thread clone O2 et charge son `CLAUDE.md`, ses règles, ses
    skills et ses agents, à côté du repo sur lequel tu travailles.
 
-À savoir : dans un thread de Projet, **les hooks et les settings des repos ne s'exécutent pas**
-(c'est une règle de Claude Code, pas d'O2). Pour les avoir aussi, lance `install.sh` depuis le
+À savoir : dans un thread de Projet, **les hooks et les settings d'O2 ne s'exécutent pas**. Claude
+Code ne lit le `.claude/settings.json` d'un repo que si la session démarre à sa racine, et un
+thread de Projet démarre dans le dossier parent des repos. Pour les avoir aussi, lance `install.sh` depuis le
 **script de setup de l'environnement cloud** (mode C, voir plus bas) : il installe O2 au niveau
 utilisateur, hooks compris, au démarrage de chaque thread. Tu peux alors retirer O2 des repos du
 Projet, pour ne pas charger son CLAUDE.md deux fois.
@@ -116,7 +117,7 @@ Il peut aussi servir de **script de setup d'un environnement cloud**
 (claude.ai/code > environnement > Setup script) :
 
 ```bash
-git clone --depth 1 https://github.com/OrchidiumProd/OrchidiumOptimized /tmp/o2 && /tmp/o2/install.sh
+rm -rf /tmp/o2 && git clone --depth 1 https://github.com/OrchidiumProd/OrchidiumOptimized /tmp/o2 && /tmp/o2/install.sh
 ```
 
 ### Vérifier que c'est chargé
@@ -179,10 +180,10 @@ Pour aller plus loin : [docs/fonctionnement.md](docs/fonctionnement.md).
 ## 4. Le workflow type
 
 ```
- clarify ──► write-plan ──► /clear ──► execute-plan ──► prove-done ──► reviewer ──► finish-branch
-  (quoi)      (comment,       (contexte    (étape par       (preuves)     (regard       (commit, PR)
-              dans un         propre)      étape, agents                  neuf)
-              fichier)                     en parallèle)
+ clarify ──► equip ──► write-plan ──► /clear ──► execute-plan ──► prove-done ──► reviewer ──► finish-branch
+  (quoi)     (outils     (comment,       (contexte    (étape par       (preuves)     (regard       (commit, PR)
+             du projet,  dans un         propre)      étape, agents                  neuf)
+             au cadrage) fichier)                     en parallèle)
                        handoff ◄──── à tout moment : pause, fin de journée, contexte lourd ────► pickup
 ```
 
@@ -193,7 +194,8 @@ puis la vérifie.
 Exemple de session complète, en prompts :
 
 1. « Je veux ajouter un export CSV des factures. » → Claude utilise `clarify`, pose 3 ou 4
-   questions avec des réponses par défaut, puis écrit une mini-spec.
+   questions avec des réponses par défaut, puis écrit une mini-spec. Pour un nouveau projet ou
+   une nouvelle techno, `equip` propose ensuite 0 à 3 skills à installer (souvent aucun).
 2. « Ok, fais le plan. » → `write-plan` écrit `docs/plans/2026-12-10-export-csv.md`.
 3. `/clear`, puis `/execute-plan docs/plans/2026-12-10-export-csv.md` → Claude avance étape par
    étape, en lançant des `implementer` en parallèle pour les étapes indépendantes, et coche le plan.
@@ -250,8 +252,8 @@ Tu peux les appeler explicitement : « demande au scout où on gère l'authentif
 | --- | --- | --- |
 | `session-context` | Démarrage, reprise, après `/clear` et compaction | Donne à Claude branche, fichiers modifiés, présence d'un `HANDOFF.md`, index mémoire (et, en mode plugin, le CLAUDE.md d'O2) |
 | `compact-guide` | Avant une compaction | Dit quoi garder dans le résumé : objectif, décisions, fichiers, commandes, prochaines étapes |
-| `guard-bash` | Avant chaque commande shell | Bloque une suppression récursive de `/`, `~`, `$HOME`, du dossier courant, de `..`, `*` ou d'un dossier système (même au milieu d'autres cibles, écrits `/./`, `$PWD` ou en chemin complet), le force-push ou la suppression de main/master (y compris `HEAD` depuis main), et la lecture ou la copie de secrets via le shell (`cat`, `grep`, `sed`, `cp .env`…), y compris derrière `bash -c` ou `-lc`, `eval`, `sudo -u`, `env`, `xargs`, `timeout`, `\rm`, `( … )` ou `$( … )` ; demande confirmation pour `git reset --hard`, `git clean -f`, `branch -D`, `checkout -- .`, un `find . -delete` sans filtre et tout force-push. C'est un filet de sécurité contre les erreurs, pas une barrière contre un contournement délibéré : les globs (`cat .e*`), les variables (`f=.env; cat $f`), les substitutions et le code d'autres langages (`python3 -c 'open(".env")'`) ne sont pas analysés. Le texte entre guillemets (message de commit, motif de `grep`) n'est pas pris pour un fichier |
-| `guard-secrets` | Avant lecture ou écriture d'un fichier (notebooks compris) | Bloque `.env`, `*.pem`, `*.key`, clés SSH privées, credentials ; `.env.example` et les clés publiques `.pub` restent lisibles |
+| `guard-bash` | Avant chaque commande shell | Bloque une suppression récursive de `/`, `~`, `$HOME`, du dossier courant, de `..`, `*` ou d'un dossier système (même au milieu d'autres cibles, écrits `/./`, `$PWD` ou en chemin complet), le force-push ou la suppression de main/master (y compris `HEAD` depuis main), et la lecture, la copie ou l'envoi de secrets via le shell (`cat`, `grep`, `sed`, `cp .env`, `scp`, `docker cp`, `$(<.env)`…), y compris derrière `bash -c` ou `-lc`, `eval`, `sudo -u`, `env`, `xargs`, `timeout`, `\rm`, `( … )` ou `$( … )` ; demande confirmation pour `git reset --hard`, `git clean -f`, `branch -D`, `checkout -- .`, un `find . -delete` sans filtre, `rm -rf .git`, `rm -rf ~/.claude`, une recherche récursive (`grep -r`, `rg --hidden`) sur un dossier qui contient un fichier secret, et tout force-push. C'est un filet de sécurité contre les erreurs, pas une barrière contre un contournement délibéré : les globs (`cat .e*`), les variables (`f=.env; cat $f`), les substitutions et le code d'autres langages (`python3 -c 'open(".env")'`) ne sont pas analysés, et les secrets en variables d'environnement (`env`, `printenv`) ne sont pas protégés. Le texte entre guillemets (message de commit, motif de `grep`) n'est pas pris pour un fichier |
+| `guard-secrets` | Avant lecture, écriture ou recherche (outil Grep) dans un fichier, notebooks compris | Bloque `.env`, `*.pem`, `*.key`, clés SSH privées, credentials (dont `~/.git-credentials`, le jeton de Claude Code, gcloud et les comptes de service) ; `.env.example` et les clés publiques `.pub` restent lisibles |
 | `auto-format` | Après chaque édition | Formate le fichier seulement si le projet est configuré pour ce formateur : Prettier local, Ruff ou Black configurés dans `pyproject.toml`, gofmt avec `go.mod`, rustfmt avec `Cargo.toml`, shfmt avec `.editorconfig` |
 | `notify` | Quand Claude attend ou a fini | Notification bureau (macOS, Linux) ; rien dans le cloud |
 
@@ -281,12 +283,9 @@ O2 range chaque information au niveau le moins cher qui la rend disponible au bo
 | Retours sur O2 | `.claude/memory/o2-feedback.md` du projet | Jamais automatiquement : tu le lis quand tu fais évoluer O2 | Une ligne datée chaque fois qu'une consigne O2 a gêné, manqué ou s'est trompée (écrite par `prove-done` en fin de tâche) |
 | Mémoire du Projet | Réglages du Projet claude.ai | Chaque thread du Projet | Règles communes à tous tes threads |
 
-La mémoire auto de Claude Code (activée par `install.sh`) existe aussi, mais elle reste sur la
-machine : elle ne remplace pas `.claude/memory/`.
-
-Pourquoi une mémoire versionnée dans le repo ? La « mémoire auto » de Claude Code est stockée
-sur la machine (`~/.claude/projects/…`) : elle **n'existe pas dans les sessions cloud** et n'est
-pas partagée. `.claude/memory/` suit le code partout.
+Pourquoi une mémoire versionnée dans le repo ? La « mémoire auto » de Claude Code (activée par
+`install.sh`) est stockée sur la machine (`~/.claude/projects/…`) : elle **n'existe pas dans les
+sessions cloud** et n'est pas partagée. `.claude/memory/` suit le code partout.
 
 Bonnes pratiques :
 
@@ -334,6 +333,11 @@ Un sous-agent démarre **sans ton contexte** et coûte ses propres tokens. Il va
 
 Il ne vaut pas le coup pour une petite tâche, des étapes qui dépendent les unes des autres, ou
 un échange itératif.
+
+Certains environnements limitent les sous-agents : dans un thread de Projet claude.ai, Claude ne
+les lance que si tu le demandes. La règle d'O2 s'y plie : Claude fait le travail lui-même et te
+propose l'agent. Pour en profiter, demande-le (« fais chercher le scout », « fais relire par le
+reviewer »).
 
 Choisir le modèle : Haiku pour le mécanique (`scout`, `test-runner`), Sonnet pour le travail
 ciblé (`researcher`, `implementer`, `doc-writer`), le modèle de la session pour le jugement

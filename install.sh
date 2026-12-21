@@ -6,7 +6,7 @@
 #   ./install.sh --dry-run    show what would happen
 #
 # Also usable as a cloud environment setup script:
-#   git clone --depth 1 https://github.com/OrchidiumProd/OrchidiumOptimized /tmp/o2 && /tmp/o2/install.sh
+#   rm -rf /tmp/o2 && git clone --depth 1 https://github.com/OrchidiumProd/OrchidiumOptimized /tmp/o2 && /tmp/o2/install.sh
 #
 # What it does (idempotent, backs up what it changes to ~/.claude/o2-backup-<date>/):
 #   1. copies the repo to ~/.claude/o2
