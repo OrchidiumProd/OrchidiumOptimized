@@ -46,7 +46,7 @@ Les garde-fous d'O2 utilisent deux niveaux :
 
 ## Pourquoi ces skills et pas d'autres
 
-Chaque skill auto-invocable ajoute sa description à chaque message. O2 n'en garde donc que 9
+Chaque skill auto-invocable ajoute sa description à chaque message. O2 n'en garde donc que 10
 auto-invocables, aux descriptions courtes et distinctes (pour que Claude choisisse bien), et passe
 en manuel (`disable-model-invocation: true`, coût nul) ceux qui ont des effets de bord ou servent
 rarement : `execute-plan`, `finish-branch`, `context-audit`, `o2-review`. Un skill manuel est invisible pour

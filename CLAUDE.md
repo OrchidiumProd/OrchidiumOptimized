@@ -46,7 +46,7 @@ or "improvements" outside the task's scope.
 
 ## O2 toolbox
 
-Skills: `clarify` (frame a fuzzy request) · `write-plan` · `tdd` · `root-cause` (debugging) ·
+Skills: `clarify` (frame a fuzzy request) · `equip` (add the skills a project needs) · `write-plan` · `tdd` · `root-cause` (debugging) ·
 `prove-done` (evidence before "done") · `handoff` / `pickup` (session handover) ·
 `remember` (durable project memory) · `self-check` (is O2 loaded?). The user starts these by typing them, so suggest them
 when they fit: `/execute-plan <plan>`, `/finish-branch`, `/context-audit`, `/o2-review`.

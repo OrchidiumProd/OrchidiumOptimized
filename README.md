@@ -1,7 +1,7 @@
 # O2 — OrchidiumOptimized
 
 **O2 est une configuration Claude Code prête à l'emploi** : une méthode de travail (CLAUDE.md),
-13 skills, 6 sous-agents et 6 hooks, pensés pour que Claude travaille mieux en dépensant moins
+14 skills, 6 sous-agents et 6 hooks, pensés pour que Claude travaille mieux en dépensant moins
 de contexte et de tokens.
 
 Il suffit d'ajouter ce repo à un Projet Claude Code (ou de l'installer comme plugin) pour que
@@ -35,7 +35,7 @@ Claude l'applique dans tous tes projets.
 %%{init: {"flowchart": {"wrappingWidth": 500}}}%%
 flowchart TB
     A["<b>Toujours chargé</b> (~110 lignes)<br/>CLAUDE.md : comment travailler (priorités, vérif, git)<br/>.claude/rules/ : contexte et tokens · sous-agents · mémoire"]
-    A --> S["<b>Skills</b> (à la demande)<br/>clarify, write-plan, execute-plan,<br/>tdd, root-cause, prove-done,<br/>finish-branch, handoff, pickup,<br/>remember, self-check, context-audit,<br/>o2-review"]
+    A --> S["<b>Skills</b> (à la demande)<br/>clarify, equip, write-plan, execute-plan,<br/>tdd, root-cause, prove-done,<br/>finish-branch, handoff, pickup,<br/>remember, self-check, context-audit,<br/>o2-review"]
     A --> G["<b>Sous-agents</b> (isolés)<br/>scout, researcher, test-runner,<br/>reviewer, implementer, doc-writer"]
     A --> H["<b>Hooks</b> (automatiques)<br/>contexte de session, guide de compaction,<br/>garde-fous bash et secrets,<br/>auto-format, notifications"]
 ```
@@ -216,6 +216,7 @@ bon moment.
 | Skill | À quoi il sert | Invocation | Exemple de demande |
 | --- | --- | --- | --- |
 | `clarify` | Poser les bonnes questions et écrire une mini-spec avant de coder | Auto | « J'aimerais un système de notifications » |
+| `equip` | Au cadrage, trouver, vérifier et installer (avec ton accord, au niveau du projet) les 0 à 3 skills les plus utiles au projet, puis s'en servir | Auto | « Quels skills ajouter pour ce projet ? » |
 | `write-plan` | Écrire un plan en petites étapes vérifiables dans un fichier | Auto | « Prépare un plan pour la migration » |
 | `execute-plan` | Exécuter un plan étape par étape, en déléguant le parallélisable | Manuel | `/execute-plan docs/plans/x.md` |
 | `tdd` | Cycle test rouge → vert → refactor | Auto | « Corrige ce bug, test d'abord » |
