@@ -47,6 +47,9 @@ Coût fixe mesuré : environ 1 700 tokens pour le CLAUDE.md et les règles, plus
 pour les descriptions des skills et agents (environ 4 caractères par token). Les hooks ne coûtent
 rien en contexte.
 
+Pour mesurer ce que ça change en coût et en réussite face à Claude Code par défaut, sur des
+tâches réelles : `bench/run.sh` (voir [docs/benchmark.md](docs/benchmark.md)).
+
 ## 2. Démarrage rapide
 
 Il y a trois façons d'utiliser O2. **Choisis-en une par contexte** : si deux sont actives en

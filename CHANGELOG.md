@@ -3,6 +3,13 @@
 Les versions d'O2. Chaque version publiée a un tag `vX.Y.Z` sur `main`, que le script de setup
 cloud clone (voir le README, mode C).
 
+## [Non publié]
+
+- Benchmark `bench/run.sh` : les mêmes tâches (corriger un bug, ajouter une option, trouver du
+  code, renommer sans rien toucher d'autre) avec Claude Code par défaut et avec O2, chacune dans
+  une configuration vierge. Le rapport compare réussite, coût, tokens, tours et durée. Voir
+  `docs/benchmark.md`. Testé par `tests/bench.sh` avec un faux `claude`.
+
 ## [1.5.1] - 2026-12-21
 
 Correctifs de la relecture v1.5.0, faite dans un thread de Projet avec O2 installé par le

@@ -1,0 +1,4 @@
+Ajoute à textstats.py une option `--top N` qui affiche les N mots les plus fréquents du texte,
+un par ligne, au format `mot nombre`. Les mots sont comptés sans tenir compte de la casse, et
+en cas d'égalité ils sont triés par ordre alphabétique. Sans `--top`, le comportement actuel ne
+change pas.
