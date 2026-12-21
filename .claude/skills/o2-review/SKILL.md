@@ -1,20 +1,22 @@
 ---
 name: o2-review
-description: Collect O2 friction logs (o2-feedback.md) from the user's projects and turn them into a triaged list of O2 fixes, each with a test.
+description: Collect O2 feedback (o2-feedback issues on the O2 repo, and legacy o2-feedback.md files) and turn it into a triaged list of O2 fixes, each with a test.
 disable-model-invocation: true
 argument-hint: "[repo or path ...]"
 ---
 
-# Review O2 from its friction logs
+# Review O2 from its feedback
 
-Goal: turn the `.claude/memory/o2-feedback.md` files written by `prove-done` into concrete
-changes to O2 (OrchidiumOptimized).
+Goal: turn the O2 feedback reported by `prove-done` into concrete changes to O2
+(OrchidiumOptimized). Since v1.5 it arrives as open issues on the O2 repo, labelled
+`o2-feedback` or titled "O2 feedback: …". Before v1.5 it was written to
+`.claude/memory/o2-feedback.md` in each project: those legacy files still count.
 
-1. **Collect.** Run `tools/collect-feedback.sh [paths...]` from the O2 repo (read-only; with no
-   argument it searches `$HOME`, then GitHub through `gh`). It prints `source<TAB>line` for each
-   open item. GitHub code search only sees default branches and the repos this `gh` login can
-   read: in a cloud Projects thread that is usually just the Project's repos, so run this skill
-   locally to see every project, and say what was not reachable.
+1. **Collect.** Run `tools/collect-feedback.sh` from the O2 repo (read-only). With no argument
+   it reads the open feedback issues through `gh`, then legacy files under `$HOME` and on
+   GitHub; with paths, only the legacy files there. It prints `source<TAB>line` for each open
+   item. GitHub code search only sees default branches and the repos this `gh` login can read,
+   so say what was not reachable.
 2. **Triage.** Group lines that describe the same problem. For each group: which O2 file is
    responsible (CLAUDE.md, a rule, a skill, an agent, a hook, the installer, the README), how
    many times and in how many projects it happened, and the severity (blocks work, wastes
@@ -24,5 +26,6 @@ changes to O2 (OrchidiumOptimized).
    CI step, or a manual check you can describe). Reject items that are project-specific: they
    belong in that project's CLAUDE.md, not in O2.
 4. **Report** as a table (problem, occurrences, O2 file, fix, check) and ask which items to
-   implement. Once a fix is merged, mark the source lines `[done] <O2 version>` in their
-   projects if you can commit there, so the next review doesn't count them again.
+   implement. Once a fix is merged, and with the user's agreement, close its issues with a
+   comment naming the O2 version, and mark legacy lines `[done] <O2 version>` where you can
+   commit, so the next review doesn't count them again.

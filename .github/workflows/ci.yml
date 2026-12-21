@@ -16,29 +16,8 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Shell syntax and lint
-        run: |
-          bash -n install.sh hooks/scripts/*.sh settings/statusline.sh tests/*.sh tools/*.sh
-          shellcheck -S warning install.sh hooks/scripts/*.sh settings/statusline.sh tests/*.sh tools/*.sh
-
-      - name: JSON files are valid
-        run: jq empty hooks/hooks.json settings/settings.user.json .claude/settings.json .claude-plugin/*.json
-
-      - name: Skill and agent frontmatter
-        run: |
-          for f in .claude/skills/*/SKILL.md .claude/agents/*.md; do
-            head -1 "$f" | grep -qx -- '---' || { echo "missing frontmatter: $f"; exit 1; }
-            sed -n '2,/^---$/p' "$f" | grep -q '^description:' || { echo "missing description: $f"; exit 1; }
-          done
-
-      - name: Hook tests
-        run: tests/hooks.sh
-
-      - name: Installer tests
-        run: tests/install.sh
-
-      - name: Tool tests
-        run: tests/tools.sh
+      - name: All checks (syntax, shellcheck, JSON, frontmatter, tests)
+        run: tests/all.sh
 
       - name: No HANDOFF.md in a pull request
         if: github.event_name == 'pull_request'

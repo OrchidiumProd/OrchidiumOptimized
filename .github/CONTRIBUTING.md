@@ -18,7 +18,7 @@ Merci de vouloir améliorer O2. En participant, tu acceptes le
    [docs/maintenance.md](../docs/maintenance.md) (CLAUDE.md, règles).
 3. Lance les tests en local :
    ```bash
-   tests/hooks.sh && tests/install.sh && tests/tools.sh
+   tests/all.sh
    ```
    Ajoute un cas de test pour tout nouveau motif de garde-fou, dangereux et légitime.
 4. Si un fichier du plugin change (`CLAUDE.md`, `.claude/rules`, `.claude/skills`,
