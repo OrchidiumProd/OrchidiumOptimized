@@ -11,6 +11,10 @@ cloud clone (voir le README, mode C).
 - Modèle d'issue « Retour O2 » (`.github/ISSUE_TEMPLATE/o2-feedback.yml`) avec le label
   `o2-feedback` : le lien prérempli de `prove-done` l'utilise, ce qui marche aussi quand les
   issues vierges sont désactivées. `tests/consistency.sh` vérifie le circuit.
+- Benchmark `bench/run.sh` : les mêmes tâches (corriger un bug, ajouter une option, trouver du
+  code, renommer sans rien toucher d'autre) avec Claude Code par défaut et avec O2, chacune dans
+  une configuration vierge. Le rapport compare réussite, coût, tokens, tours et durée. Voir
+  `docs/benchmark.md`. Testé par `tests/bench.sh` avec un faux `claude`.
 
 ## [1.5.1] - 2026-12-21
 

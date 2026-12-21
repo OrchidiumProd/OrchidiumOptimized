@@ -13,6 +13,7 @@ hooks/scripts/lib.sh       # fonctions partagées : lecture JSON, décision, dé
 settings/                  # modèle de settings utilisateur + statusline (mode local)
 tests/                     # tests ; tests/all.sh lance tout (CI et local)
 tools/                     # outils de maintenance (collecte des retours sur O2)
+bench/                     # benchmark O2 contre Claude par défaut (docs/benchmark.md)
 CHANGELOG.md               # nouveautés de chaque version taguée
 .github/workflows/ci.yml   # CI : syntaxe, shellcheck, JSON, frontmatter, tests, version
 .github/                   # CONTRIBUTING, SECURITY, code de conduite, modèles d'issue et de PR, dependabot

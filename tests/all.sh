@@ -12,7 +12,7 @@ step() { # label, command...
   "$@" || failed+=("$label")
 }
 
-shells=(install.sh hooks/scripts/*.sh settings/statusline.sh tests/*.sh tools/*.sh)
+shells=(install.sh hooks/scripts/*.sh settings/statusline.sh tests/*.sh tools/*.sh bench/*.sh bench/tasks/*/check.sh)
 syntax() { local f rc=0; for f in "${shells[@]}"; do bash -n "$f" || rc=1; done; return $rc; }
 lint() {
   if command -v shellcheck >/dev/null 2>&1; then shellcheck -S warning "${shells[@]}"; return; fi
@@ -37,6 +37,7 @@ step "Guard hook tests" tests/hooks.sh
 step "Other hook tests" tests/hook-scripts.sh
 step "Installer tests" tests/install.sh
 step "Tool tests" tests/tools.sh
+step "Benchmark harness tests" tests/bench.sh
 step "Consistency tests" tests/consistency.sh
 
 echo

@@ -1,0 +1,2 @@
+Des utilisateurs signalent un bug dans la liste paginée des produits : la page 2 répète le
+dernier produit de la page 1, et la dernière page manque parfois. Corrige le bug.

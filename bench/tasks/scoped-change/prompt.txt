@@ -1,0 +1,2 @@
+Renomme la fonction `fmt_name` en `format_name` partout où elle est utilisée. Ne change rien
+d'autre.
