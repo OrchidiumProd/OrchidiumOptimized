@@ -10,7 +10,6 @@
       "Edit(**/.env)"
     ]
   },
-  "autoMemoryEnabled": true,
   "statusLine": {
     "type": "command",
     "command": "~/.claude/o2/settings/statusline.sh"

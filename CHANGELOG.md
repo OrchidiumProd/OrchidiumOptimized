@@ -3,6 +3,24 @@
 Les versions d'O2. Chaque version publiée a un tag `vX.Y.Z` sur `main`, que le script de setup
 cloud clone (voir le README, mode C).
 
+## [1.5.1] - 2026-12-21
+
+Correctifs de la relecture v1.5.0, faite dans un thread de Projet avec O2 installé par le
+script de setup cloud :
+
+- Documentation : dans un thread de Projet, ni hooks ni règles `deny` ne s'appliquent, même
+  installés par le setup cloud (vérifié). Le README ne le promet plus et ne conseille plus de
+  retirer O2 des repos du Projet. Le CLAUDE.md demande de traiter les règles de sécurité comme
+  des limites strictes dans ce cas.
+- `self-check` reconnaît « installé mais non exécuté » et ne conseille plus le setup cloud pour
+  les hooks.
+- `equip` cherche en session cloud en clonant les sources publiques, et fait la recherche
+  lui-même quand les sous-agents sont limités ; `write-plan` et `execute-plan` aussi.
+- La ligne de setup cloud ne bloque plus le démarrage si le clonage échoue.
+- `install.sh` n'active plus `autoMemoryEnabled`, et le retire à la mise à jour là où O2
+  l'avait ajouté sans que tu le changes.
+- Coûts fixes du README remis à jour, et vérifiés par `tests/consistency.sh`.
+
 ## [1.5.0] - 2026-12-21
 
 - Tests des 4 hooks qui n'en avaient pas : `session-context.sh` (dont `--guidelines`, qui
