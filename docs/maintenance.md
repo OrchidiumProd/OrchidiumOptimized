@@ -31,8 +31,9 @@ pour le faire en local :
   de garde-fou, dangereux et légitime).
 - `shellcheck -S warning install.sh hooks/scripts/*.sh settings/statusline.sh tests/*.sh tools/*.sh`
 - `jq empty hooks/hooks.json settings/settings.user.json .claude/settings.json .claude-plugin/*.json`
-- `claude plugin validate .` passe. L'avertissement `ICON_MISSING` est attendu : il ne compte
-  que pour une publication dans l'annuaire des plugins.
+- `claude plugin validate .` passe. L'icône est `.claude-plugin/icon.png`
+  (PNG carré, 512 à 2048 px, moins de 2 Mo). Elle ne devient l'icône de l'annuaire qu'une fois, à la
+  première soumission du plugin : la changer ensuite ne change pas l'icône publiée.
 - Si O2 est aussi installé en mode C sur ta machine, les garde-fous tournent deux fois quand tu
   ouvres ce repo (son `.claude/settings.json` et `~/.claude/settings.json`) : c'est sans danger.
 - Mesurer ce qui est toujours chargé : `wc -l CLAUDE.md .claude/rules/*.md`.
