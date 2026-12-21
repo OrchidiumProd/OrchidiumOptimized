@@ -4,7 +4,7 @@
 
 ## Vérifications
 
-- [ ] `tests/hooks.sh`, `tests/install.sh` et `tests/tools.sh` passent en local
-- [ ] Version de `.claude-plugin/plugin.json` incrémentée si un fichier du plugin change
+- [ ] `tests/all.sh` passe en local
+- [ ] Version de `.claude-plugin/plugin.json` incrémentée si un fichier du plugin change, avec son entrée dans `CHANGELOG.md`
 - [ ] Documentation (README, `docs/`) à jour si le comportement change
 - [ ] Pas de `HANDOFF.md`, de secret ni de configuration locale dans le diff

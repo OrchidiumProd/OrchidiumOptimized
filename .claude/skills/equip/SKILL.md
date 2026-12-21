@@ -1,6 +1,6 @@
 ---
 name: equip
-description: Find, vet and install the few skills best suited to the current project, then use them. Use while framing a new project or stack (after clarify), or when the user asks which skills or plugins to add.
+description: Find, vet and install the few skills best suited to the current project, then use them. Use when the user accepts the offer clarify makes when framing a new project or stack, or asks which skills or plugins to add.
 ---
 
 # Equip

@@ -15,8 +15,8 @@ Store each fact at the cheapest level that makes it available when needed.
 Claude Code's own auto memory also exists, but it is machine-local and absent in cloud sessions:
 don't rely on it for anything the project needs.
 
-Friction with O2 itself (an instruction that hindered, was missing or was wrong) goes in
-`.claude/memory/o2-feedback.md`, one dated line each, not in MEMORY.md.
+Friction with O2 itself (an instruction that hindered, was missing or was wrong) is not project
+memory: `prove-done` reports it and offers an issue on the O2 repo. Never write it to the project.
 
 Remember things the code can't tell: corrections the user had to repeat, decisions and their
 reasons, environment quirks. Never store secrets, and don't duplicate what CLAUDE.md or the

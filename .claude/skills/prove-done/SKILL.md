@@ -20,12 +20,16 @@ description: Gather evidence before saying a task is complete. Use right before 
    - Evidence: the commands you ran and the key output lines (pass counts, exit codes)
    - What was not verified, and why
    - Anything the user needs to do next
-5. If an O2 instruction got in the way, was missing or was wrong during this task, append one
-   dated line to `.claude/memory/o2-feedback.md` (create it if needed): what happened and the
-   change you suggest. This log is what the next O2 review starts from. Nothing to report → skip.
-   In a cloud session (`CLAUDE_CODE_REMOTE` set), commit it on the working branch (never main)
-   with the rest of the work, or it is lost. If the task is read-only (a review, a question),
-   don't write files: put the friction lines at the end of your report instead.
+5. If an O2 instruction got in the way, was missing or was wrong during this task, end the
+   report with an "O2 feedback" section: one dated line each, what happened and the change you
+   suggest. Nothing to report → skip. Never write these lines to a file of the project.
+   Then offer to open them as an issue on the O2 repo, and do it only if the user says yes,
+   each time. The O2 repo is public: the issue must name nothing of the project (no names,
+   paths, code or data), only the O2 file at fault and what went wrong. To open it:
+   `gh api repos/OrchidiumProd/OrchidiumOptimized/issues -f title="O2 feedback: <summary>" -f body="<lines>" -f "labels[]=o2-feedback"`.
+   If `gh` can't reach that repo (a Projects thread only reaches its own repos), give the user
+   a prefilled link instead: `https://github.com/OrchidiumProd/OrchidiumOptimized/issues/new`
+   with URL-encoded `title`, `body` and `labels=o2-feedback`.
 
 If a check fails, you are not done: fix it, or report the failure plainly with its output.
 Never describe a check as passing without having run it in this session.

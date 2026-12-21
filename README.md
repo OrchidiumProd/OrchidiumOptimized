@@ -117,8 +117,12 @@ Il peut aussi servir de **script de setup d'un environnement cloud**
 (claude.ai/code > environnement > Setup script) :
 
 ```bash
-rm -rf /tmp/o2 && git clone --depth 1 https://github.com/OrchidiumProd/OrchidiumOptimized /tmp/o2 && /tmp/o2/install.sh
+rm -rf /tmp/o2 && git clone --depth 1 --branch v1.5.0 https://github.com/OrchidiumProd/OrchidiumOptimized /tmp/o2 && /tmp/o2/install.sh
 ```
+
+Cette ligne installe une version figée (le tag `v1.5.0`), pas le dernier état de `main` : une
+modification d'O2 n'atteint tes threads que quand tu changes ce numéro. Les nouveautés de
+chaque version sont dans le [CHANGELOG](CHANGELOG.md).
 
 ### Vérifier que c'est chargé
 
@@ -183,7 +187,7 @@ Pour aller plus loin : [docs/fonctionnement.md](docs/fonctionnement.md).
  clarify ──► equip ──► write-plan ──► /clear ──► execute-plan ──► prove-done ──► reviewer ──► finish-branch
   (quoi)     (outils     (comment,       (contexte    (étape par       (preuves)     (regard       (commit, PR)
              du projet,  dans un         propre)      étape, agents                  neuf)
-             au cadrage) fichier)                     en parallèle)
+             si accepté) fichier)                     en parallèle)
                        handoff ◄──── à tout moment : pause, fin de journée, contexte lourd ────► pickup
 ```
 
@@ -195,7 +199,8 @@ Exemple de session complète, en prompts :
 
 1. « Je veux ajouter un export CSV des factures. » → Claude utilise `clarify`, pose 3 ou 4
    questions avec des réponses par défaut, puis écrit une mini-spec. Pour un nouveau projet ou
-   une nouvelle techno, `equip` propose ensuite 0 à 3 skills à installer (souvent aucun).
+   une nouvelle techno, Claude propose ensuite de lancer `equip`, qui cherche 0 à 3 skills à
+   installer (souvent aucun) ; il ne le lance que si tu acceptes.
 2. « Ok, fais le plan. » → `write-plan` écrit `docs/plans/2026-12-10-export-csv.md`.
 3. `/clear`, puis `/execute-plan docs/plans/2026-12-10-export-csv.md` → Claude avance étape par
    étape, en lançant des `implementer` en parallèle pour les étapes indépendantes, et coche le plan.
@@ -218,7 +223,7 @@ bon moment.
 | Skill | À quoi il sert | Invocation | Exemple de demande |
 | --- | --- | --- | --- |
 | `clarify` | Poser les bonnes questions et écrire une mini-spec avant de coder | Auto | « J'aimerais un système de notifications » |
-| `equip` | Au cadrage, trouver, vérifier et installer (avec ton accord, au niveau du projet) les 0 à 3 skills les plus utiles au projet, puis s'en servir | Auto | « Quels skills ajouter pour ce projet ? » |
+| `equip` | Au cadrage, si tu acceptes la proposition de `clarify` : trouver, vérifier et installer (avec ton accord, au niveau du projet) les 0 à 3 skills les plus utiles au projet, puis s'en servir | Auto | « Quels skills ajouter pour ce projet ? » |
 | `write-plan` | Écrire un plan en petites étapes vérifiables dans un fichier | Auto | « Prépare un plan pour la migration » |
 | `execute-plan` | Exécuter un plan étape par étape, en déléguant le parallélisable | Manuel | `/execute-plan docs/plans/x.md` |
 | `tdd` | Cycle test rouge → vert → refactor | Auto | « Corrige ce bug, test d'abord » |
@@ -229,7 +234,7 @@ bon moment.
 | `pickup` | Reprendre depuis `HANDOFF.md`, la mémoire et git | Auto | « On reprend où on en était » |
 | `remember` | Enregistrer un apprentissage durable dans `.claude/memory/` | Auto | « Retiens qu'on utilise pnpm » |
 | `self-check` | Vérifier ce qui est vraiment chargé (règles, skills, agents, hooks) et ce qui manque | Auto | « Est-ce qu'O2 est bien actif ? » |
-| `o2-review` | Rassembler les `o2-feedback.md` de tes projets et en tirer une liste triée de correctifs pour O2, chacun avec son test | Manuel | `/o2-review` |
+| `o2-review` | Rassembler les retours sur O2 (issues `o2-feedback` du repo O2) et en tirer une liste triée de correctifs pour O2, chacun avec son test | Manuel | `/o2-review` |
 | `context-audit` | Mesurer ce que coûte la config et proposer des coupes ; créer un CLAUDE.md projet | Manuel | `/context-audit` ou `/context-audit init` |
 
 ### Sous-agents
@@ -280,7 +285,7 @@ O2 range chaque information au niveau le moins cher qui la rend disponible au bo
 | Règles permanentes | `CLAUDE.md` du projet | Chaque session | Commandes de test/build, pièges, décisions non visibles dans le code |
 | Mémoire durable | `.claude/memory/` du projet (versionnée) | Index au démarrage : par le hook en modes B et C, par le pointeur du CLAUDE.md projet en mode Projet ; détails à la demande | Apprentissages, corrections répétées, préférences |
 | Passation | `HANDOFF.md` à la racine du projet | Par `pickup` (et signalé par le hook de démarrage en modes B et C) | L'état d'une tâche en cours. En local, non commité ; en cloud, commité sur la branche de travail, sinon il disparaît avec la session |
-| Retours sur O2 | `.claude/memory/o2-feedback.md` du projet | Jamais automatiquement : tu le lis quand tu fais évoluer O2 | Une ligne datée chaque fois qu'une consigne O2 a gêné, manqué ou s'est trompée (écrite par `prove-done` en fin de tâche) |
+| Retours sur O2 | Une issue `o2-feedback` sur le repo O2, jamais dans le projet | Jamais automatiquement : `/o2-review` les lit quand tu fais évoluer O2 | Une ligne datée chaque fois qu'une consigne O2 a gêné, manqué ou s'est trompée. `prove-done` les liste en fin de tâche et propose d'ouvrir l'issue, avec ton accord à chaque fois |
 | Mémoire du Projet | Réglages du Projet claude.ai | Chaque thread du Projet | Règles communes à tous tes threads |
 
 Pourquoi une mémoire versionnée dans le repo ? La « mémoire auto » de Claude Code (activée par
@@ -293,12 +298,13 @@ Bonnes pratiques :
 - Une règle que chaque session doit connaître (une commande, une contrainte forte) → une ligne
   dans le CLAUDE.md du projet.
 - Jamais de secret ni de donnée personnelle en mémoire.
-- Pour améliorer O2, lance `/o2-review` dans une session **locale** sur ce repo : il rassemble
-  les `o2-feedback.md` de tes projets (en local et sur GitHub, via
+- Pour améliorer O2, lance `/o2-review` dans une session sur ce repo : il lit les issues
+  `o2-feedback` ouvertes (et les anciens fichiers `o2-feedback.md` d'avant la v1.5, via
   [tools/collect-feedback.sh](tools/collect-feedback.sh)), les trie et propose un correctif
-  testé par problème. Depuis un thread de Projet, `gh` ne voit que les repos du Projet. Claude
-  peut lancer le script de collecte lui-même : il ne fait que lire. En cloud, `prove-done` commite le fichier sur la branche de travail ; il
-  n'est vu par la recherche GitHub qu'une fois la branche fusionnée.
+  testé par problème. Le script ne fait que lire. Le repo O2 étant public, `prove-done` écrit
+  ces retours sans rien citer du projet (ni nom, ni chemin, ni code). Si `gh` ne peut pas
+  écrire sur le repo O2 (un thread de Projet n'atteint que ses propres repos), il te donne un
+  lien qui ouvre l'issue préremplie.
 
 ## 7. Contexte et tokens au quotidien
 

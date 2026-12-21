@@ -10,11 +10,11 @@ Report what is really loaded, not what should be. Use only harmless probes.
 1. **Guidelines and rules**: are the O2 operating guidelines ("O2 — Operating guidelines") and
    the three O2 rules (context-and-tokens, memory, subagents) in your context? Answer from what
    you actually see, not from the files on disk.
-2. **Skills and agents**: list the O2 skills you can see (clarify, equip, write-plan, tdd, root-cause,
-   prove-done, handoff, pickup, remember, self-check; execute-plan, finish-branch,
-   context-audit and o2-review are user-only and invisible to you, which is expected) and the O2 agents you can
-   delegate to (scout, researcher, test-runner, reviewer, implementer, doc-writer). Note any
-   `o2:` prefix (plugin mode).
+2. **Skills and agents**: list the O2 skills you can see (`clarify`, `equip`, `write-plan`,
+   `tdd`, `root-cause`, `prove-done`, `handoff`, `pickup`, `remember`, `self-check`;
+   `execute-plan`, `finish-branch`, `context-audit` and `o2-review` are user-only and invisible
+   to you, which is expected) and the O2 agents you can delegate to (`scout`, `researcher`,
+   `test-runner`, `reviewer`, `implementer`, `doc-writer`). Note any `o2:` prefix (plugin mode).
 3. **Hooks**, probed without side effects. First confirm with `ls -a` that neither probe file
    exists; if one does, skip that probe and say so.
    - Session context: did a startup message with the branch, uncommitted files and memory index
