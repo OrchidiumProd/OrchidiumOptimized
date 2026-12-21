@@ -1,0 +1,13 @@
+name: Retour O2
+description: Une consigne d'O2 a gêné, manqué ou s'est trompée (ouvert par prove-done, ou à la main).
+title: "O2 feedback: "
+labels: [o2-feedback]
+body:
+  - type: textarea
+    id: feedback
+    attributes:
+      label: Retours
+      description: Une ligne datée par retour, ce qui s'est passé et le changement suggéré. Rien du projet (ni nom, ni chemin, ni code) - le repo est public.
+      placeholder: "2026-12-21 : <fichier O2> : <ce qui a gêné> ; suggestion : <changement>"
+    validations:
+      required: true

@@ -54,6 +54,13 @@ same "README cost of descriptions (~$((desc_chars / 4)) tokens)" "ok" "$(near "$
 same "README diagram line count (~$always_lines)" "ok" "$(near "$always_lines" "$(sed -n 's/.*(~\([0-9]*\) lignes).*/\1/p' README.md | head -1)")"
 same "fonctionnement.md line count (~$always_lines)" "ok" "$(near "$always_lines" "$(sed -n 's/.*environ \([0-9]*\) lignes toujours.*/\1/p' docs/fonctionnement.md | head -1)")"
 
+# 8. The O2 feedback circuit: prove-done's link names the issue form, which applies the label
+# collect-feedback.sh looks for
+form=".github/ISSUE_TEMPLATE/o2-feedback.yml"
+same "prove-done links the o2-feedback issue form" "yes" "$(grep -q 'template=o2-feedback.yml' .claude/skills/prove-done/SKILL.md && [ -f "$form" ] && echo yes)"
+same "issue form has the o2-feedback label and a feedback field" "yes" "$(grep -q '^labels: \[o2-feedback\]' "$form" && grep -q 'id: feedback' "$form" && grep -q 'feedback=' .claude/skills/prove-done/SKILL.md && echo yes)"
+same "collect-feedback.sh looks for that label" "yes" "$(grep -q '"o2-feedback"' tools/collect-feedback.sh && echo yes)"
+
 # Version: the cloud setup line clones the tag of the current version, which has a CHANGELOG entry.
 version="$(jq -r .version .claude-plugin/plugin.json)"
 for f in README.md install.sh; do

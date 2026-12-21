@@ -28,8 +28,9 @@ description: Gather evidence before saying a task is complete. Use right before 
    paths, code or data), only the O2 file at fault and what went wrong. To open it:
    `gh api repos/OrchidiumProd/OrchidiumOptimized/issues -f title="O2 feedback: <summary>" -f body="<lines>" -f "labels[]=o2-feedback"`.
    If `gh` can't reach that repo (a Projects thread only reaches its own repos), give the user
-   a prefilled link instead: `https://github.com/OrchidiumProd/OrchidiumOptimized/issues/new`
-   with URL-encoded `title`, `body` and `labels=o2-feedback`.
+   a prefilled link instead:
+   `https://github.com/OrchidiumProd/OrchidiumOptimized/issues/new?template=o2-feedback.yml`
+   followed by URL-encoded `&title=O2 feedback: <summary>&feedback=<lines>`.
 
 If a check fails, you are not done: fix it, or report the failure plainly with its output.
 Never describe a check as passing without having run it in this session.
