@@ -20,5 +20,7 @@ Goal: agree on *what* to build before *how*. Building the wrong thing is the mos
 4. For anything beyond a small change, save it to `docs/specs/<yyyy-mm-dd>-<slug>.md` (or the
    project's spec location) so a fresh session or the `write-plan` skill can start from it.
    In a cloud session (`CLAUDE_CODE_REMOTE` is set), commit it on the working branch (never main).
+5. When framing a new project, or a new stack in an existing one, run the `equip` skill to add
+   and use the few skills that fit it.
 
 If the request is already clear, say so in one line and skip to the work.
