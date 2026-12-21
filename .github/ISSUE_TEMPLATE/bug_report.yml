@@ -1,0 +1,49 @@
+name: Bug
+description: Quelque chose ne marche pas comme prévu.
+labels: [bug]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Ce qui se passe
+      description: Le comportement observé, et le message d'erreur exact s'il y en a un.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Comment le reproduire
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Ce qui était attendu
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode d'installation
+      options:
+        - Projet Claude Code
+        - Plugin
+        - Installation locale (install.sh)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version d'O2
+      description: Le champ version de .claude-plugin/plugin.json.
+      placeholder: "1.4.1"
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environnement
+      description: Système, version de Claude Code, application (CLI, desktop, web).

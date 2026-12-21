@@ -14,6 +14,7 @@ settings/                  # modèle de settings utilisateur + statusline (mode 
 tests/                     # tests des hooks, de l'installeur et des outils (lancés par la CI)
 tools/                     # outils de maintenance (collecte des o2-feedback.md)
 .github/workflows/ci.yml   # CI : syntaxe, shellcheck, JSON, frontmatter, tests, version
+.github/                   # CONTRIBUTING, SECURITY, code de conduite, modèles d'issue et de PR, dependabot
 install.sh                 # installation locale (mode C)
 docs/                      # guides détaillés (non chargés par Claude)
 ```

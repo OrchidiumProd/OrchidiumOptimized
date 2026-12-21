@@ -408,6 +408,7 @@ communauté :
 - [Everything Claude Code](https://github.com/affaan-m/ECC) (affaan-m) : persistance mémoire, compaction, orchestration
 - [Writing a good CLAUDE.md](https://www.humanlayer.dev/blog/writing-a-good-claude-md) (HumanLayer)
 
-Structure du repo et contribution : [docs/maintenance.md](docs/maintenance.md).
+Structure du repo et maintenance : [docs/maintenance.md](docs/maintenance.md). Pour contribuer :
+[CONTRIBUTING](.github/CONTRIBUTING.md). Pour signaler une faille : [SECURITY](.github/SECURITY.md).
 
 Licence : [MIT](LICENSE).
