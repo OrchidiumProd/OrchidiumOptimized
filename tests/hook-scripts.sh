@@ -52,6 +52,16 @@ ok "uncommitted files are counted" 'printf "%s" "$out" | grep -q "uncommitted fi
 mkdir "$tmp/norepo"
 out="$(echo '{}' | CLAUDE_PROJECT_DIR="$tmp/norepo" "$S/session-context.sh" 2>&1)"; rc=$?
 ok "outside a git repo: exits 0 and prints nothing" '[ $rc -eq 0 ] && [ -z "$out" ]'
+parent="$tmp/parent"; mkdir -p "$parent/notes"
+for r in app lib; do
+  git -C "$parent" init -q -b "main-$r" "$r" && git -C "$parent/$r" -c user.name=t -c user.email=t@t commit -q --allow-empty -m "init $r"
+done
+printf '# State\n' > "$parent/lib/HANDOFF.md"
+out="$(echo '{}' | CLAUDE_PROJECT_DIR="$parent" "$S/session-context.sh" 2>&1)"; rc=$?
+ok "parent of repos (Projects thread): exits 0" '[ $rc -eq 0 ]'
+ok "parent of repos: one section per repo" 'printf "%s" "$out" | grep -q "Repo app" && printf "%s" "$out" | grep -q "Repo lib" && ! printf "%s" "$out" | grep -q "Repo notes"'
+ok "parent of repos: each repo's branch" 'printf "%s" "$out" | grep -q "Branch: main-app" && printf "%s" "$out" | grep -q "Branch: main-lib"'
+ok "parent of repos: HANDOFF.md signalled with its repo" 'printf "%s\n" "$out" | grep -A3 "Repo lib" | grep -q "HANDOFF.md exists" && ! printf "%s\n" "$out" | grep -A3 "Repo app" | grep -q HANDOFF'
 mkdir -p "$tmp/base-nojq"; for b in "$tmp"/base/*; do [ "${b##*/}" = jq ] || ln -sf "$(readlink "$b")" "$tmp/base-nojq/${b##*/}"; done
 out="$(echo '{}' | PATH="$tmp/base-nojq" CLAUDE_PROJECT_DIR="$tmp/norepo" "$S/session-context.sh" 2>&1)"
 ok "without jq: suggests installing it" 'printf "%s" "$out" | grep -q "jq is not installed"'

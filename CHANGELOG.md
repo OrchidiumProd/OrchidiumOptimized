@@ -3,6 +3,15 @@
 Les versions d'O2. Chaque version publiée a un tag `vX.Y.Z` sur `main`, que le script de setup
 cloud clone (voir le README, mode C).
 
+## [1.6.0] - 2026-12-21
+
+- `session-context` : quand la session démarre dans un dossier qui n'est pas un repo (cas d'un
+  thread de Projet, ou d'un dossier parent en local), il donne branche, `HANDOFF.md` et index
+  mémoire de chaque repo qu'il contient, au lieu de ne rien dire.
+- Modèle d'issue « Retour O2 » (`.github/ISSUE_TEMPLATE/o2-feedback.yml`) avec le label
+  `o2-feedback` : le lien prérempli de `prove-done` l'utilise, ce qui marche aussi quand les
+  issues vierges sont désactivées. `tests/consistency.sh` vérifie le circuit.
+
 ## [1.5.1] - 2026-12-21
 
 Correctifs de la relecture v1.5.0, faite dans un thread de Projet avec O2 installé par le

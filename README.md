@@ -121,7 +121,7 @@ Il peut aussi servir de **script de setup d'un environnement cloud**
 (claude.ai/code > environnement > Setup script) :
 
 ```bash
-rm -rf /tmp/o2 && git clone --depth 1 --branch v1.5.1 https://github.com/OrchidiumProd/OrchidiumOptimized /tmp/o2 && /tmp/o2/install.sh || echo "O2: setup failed, continuing without it"
+rm -rf /tmp/o2 && git clone --depth 1 --branch v1.6.0 https://github.com/OrchidiumProd/OrchidiumOptimized /tmp/o2 && /tmp/o2/install.sh || echo "O2: setup failed, continuing without it"
 ```
 
 La fin de la ligne (`|| echo …`) évite qu'un échec (tag absent, réseau) bloque le démarrage.
@@ -129,7 +129,7 @@ Dans un thread de Projet, ce setup n'apporte ni hooks ni règles `deny` (voir pl
 apporte les skills et agents d'O2 à un Projet qui n'a pas O2 dans ses repos n'est pas encore
 vérifié : lance `self-check` dans un tel thread pour le savoir.
 
-Cette ligne installe une version figée (le tag `v1.5.1`), pas le dernier état de `main` : une
+Cette ligne installe une version figée (le tag `v1.6.0`), pas le dernier état de `main` : une
 modification d'O2 n'atteint tes threads que quand tu changes ce numéro. Les nouveautés de
 chaque version sont dans le [CHANGELOG](CHANGELOG.md).
 
@@ -264,7 +264,7 @@ Tu peux les appeler explicitement : « demande au scout où on gère l'authentif
 
 | Hook | Quand | Ce qu'il fait |
 | --- | --- | --- |
-| `session-context` | Démarrage, reprise, après `/clear` et compaction | Donne à Claude branche, fichiers modifiés, présence d'un `HANDOFF.md`, index mémoire (et, en mode plugin, le CLAUDE.md d'O2) |
+| `session-context` | Démarrage, reprise, après `/clear` et compaction | Donne à Claude branche, fichiers modifiés, présence d'un `HANDOFF.md`, index mémoire, pour le repo de départ ou, si la session démarre dans un dossier parent, pour chaque repo qu'il contient (et, en mode plugin, le CLAUDE.md d'O2) |
 | `compact-guide` | Avant une compaction | Dit quoi garder dans le résumé : objectif, décisions, fichiers, commandes, prochaines étapes |
 | `guard-bash` | Avant chaque commande shell | Bloque une suppression récursive de `/`, `~`, `$HOME`, du dossier courant, de `..`, `*` ou d'un dossier système (même au milieu d'autres cibles, écrits `/./`, `$PWD` ou en chemin complet), le force-push ou la suppression de main/master (y compris `HEAD` depuis main), et la lecture, la copie ou l'envoi de secrets via le shell (`cat`, `grep`, `sed`, `cp .env`, `scp`, `docker cp`, `$(<.env)`…), y compris derrière `bash -c` ou `-lc`, `eval`, `sudo -u`, `env`, `xargs`, `timeout`, `\rm`, `( … )` ou `$( … )` ; demande confirmation pour `git reset --hard`, `git clean -f`, `branch -D`, `checkout -- .`, un `find . -delete` sans filtre, `rm -rf .git`, `rm -rf ~/.claude`, une recherche récursive (`grep -r`, `rg --hidden`) sur un dossier qui contient un fichier secret, et tout force-push. C'est un filet de sécurité contre les erreurs, pas une barrière contre un contournement délibéré : les globs (`cat .e*`), les variables (`f=.env; cat $f`), les substitutions et le code d'autres langages (`python3 -c 'open(".env")'`) ne sont pas analysés, et les secrets en variables d'environnement (`env`, `printenv`) ne sont pas protégés. Le texte entre guillemets (message de commit, motif de `grep`) n'est pas pris pour un fichier |
 | `guard-secrets` | Avant lecture, écriture ou recherche (outil Grep) dans un fichier, notebooks compris | Bloque `.env`, `*.pem`, `*.key`, clés SSH privées, credentials (dont `~/.git-credentials`, le jeton de Claude Code, gcloud et les comptes de service) ; `.env.example` et les clés publiques `.pub` restent lisibles |
@@ -311,7 +311,7 @@ Bonnes pratiques :
   testé par problème. Le script ne fait que lire. Le repo O2 étant public, `prove-done` écrit
   ces retours sans rien citer du projet (ni nom, ni chemin, ni code). Si `gh` ne peut pas
   écrire sur le repo O2 (un thread de Projet n'atteint que ses propres repos), il te donne un
-  lien qui ouvre l'issue préremplie.
+  lien qui ouvre l'issue préremplie, avec le modèle « Retour O2 » qui pose le label `o2-feedback`.
 
 ## 7. Contexte et tokens au quotidien
 
