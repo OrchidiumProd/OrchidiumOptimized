@@ -12,7 +12,8 @@ cmd="$(json_field "$input" command)"
 # Normalized targets (see norm_target) that a recursive delete must never hit.
 DANGER_TARGETS=" / ~ . .. * /bin /boot /dev /etc /home /lib /opt /root /sbin /usr /var /Users /System /Applications "
 # Commands that may name a secret file without exposing its content.
-SECRET_SAFE=" ls stat test [ touch rm chmod chown mkdir mv echo printf file wc find tee ssh scp sftp ssh-add ssh-keygen docker docker-compose podman "
+# scp, sftp and docker cp send files elsewhere: they are checked, not listed here.
+SECRET_SAFE=" ls stat test [ touch rm chmod chown mkdir mv echo printf file wc find tee ssh ssh-add ssh-keygen "
 CWD="$(pwd -P 2>/dev/null || pwd)"
 
 ask_reason=""
@@ -49,6 +50,10 @@ check_rm() { # args after rm
   for a in ${targets[@]+"${targets[@]}"}; do
     n="$(norm_target "$a")"
     is_danger "$n" && decide deny "O2 guard: recursive delete of '$a' (root, home, system, current, parent or wildcard path) is blocked. Delete specific paths instead."
+    case "$n" in
+      .git|*/.git) ask_reason="O2 guard: deleting '$a' erases the repository's history. Confirm it is intended." ;;
+      \~/.claude|"$HOME/.claude") ask_reason="O2 guard: deleting '$a' erases your whole Claude Code configuration. Confirm it is intended." ;;
+    esac
   done
 }
 
@@ -130,6 +135,35 @@ wrapper_value_opts() {
   esac
 }
 
+# check_recursive_grep <prog> <args>: a recursive grep prints matching lines of every file,
+# secret files included. Asks when a secret file exists under a searched directory, unless
+# the command excludes files itself (--exclude, -g, ...).
+check_recursive_grep() {
+  local prog="$1" w recursive="" pattern_given="" skip="" dirs=() d f
+  shift
+  for w in "$@"; do
+    [ -n "$skip" ] && { skip=""; continue; }
+    case "$w" in
+      --exclude=*|--exclude|--exclude-from*|--include*|-g|--glob*|--type*|-t) return 0 ;;
+      -e|-f) pattern_given=1; skip=1 ;;
+      --regexp*|--file*) pattern_given=1 ;;
+      --recursive|--dereference-recursive|--hidden|--no-ignore*) recursive=1 ;;
+      --*) ;;
+      -u*) [ "$prog" = "rg" ] && recursive=1 ;;
+      -*) [ "$prog" != "rg" ] && [[ "$w" == *[rR]* ]] && recursive=1 ;;
+      *) if [ -z "$pattern_given" ]; then pattern_given=1; else dirs+=("$w"); fi ;;
+    esac
+  done
+  [ -z "$recursive" ] && return 0
+  [ ${#dirs[@]} -eq 0 ] && dirs=(.)
+  for d in "${dirs[@]}"; do
+    [ -d "$d" ] || continue
+    while IFS= read -r f; do
+      [ -n "$f" ] && is_secret_path "$f" && { ask_reason="O2 guard: this recursive search also reads ${f#./} (secret file). Add --exclude for it, or confirm."; return 0; }
+    done <<< "$(find "$d" -maxdepth 4 \( -name node_modules -o -name .git \) -prune -o -type f \( -name '.env*' -o -name '.envrc' -o -name '*.pem' -o -name '*.key' -o -name '*.p12' -o -name '*.pfx' -o -name '*.tfvars*' -o -name 'credentials*' -o -name '.netrc' -o -name '.npmrc' -o -name '.pypirc' -o -name '.pgpass' -o -name '.git-credentials' -o -name '*service*account*.json' \) -print 2>/dev/null | head -50)"
+  done
+}
+
 check_secret_args() { # prog, args: deny if a secret file is read, copied, sourced or sent
   local prog="$1" w prev="" skip_next="" skip_pattern="" i=0 last
   shift
@@ -146,6 +180,9 @@ check_secret_args() { # prog, args: deny if a secret file is read, copied, sourc
   for w in "$@"; do
     i=$((i+1))
     if [ -n "$skip_next" ]; then skip_next=""; prev="$w"; continue; fi
+    case "$prog" in scp|sftp) # an identity file or ssh option is used, not sent
+      case "$w" in -[iFoPJS]) skip_next=1; prev="$w"; continue ;; -[iF]?*) prev="$w"; continue ;; esac ;;
+    esac
     case "$w" in
       *" "*|*"	"*) # quoted text: a command string after -c/--run/-S or for watch, else a message or pattern
         skip_pattern=""
@@ -161,6 +198,8 @@ check_secret_args() { # prog, args: deny if a secret file is read, copied, sourc
       "<"*) w="${w#<}" ;;
       --env-file|--env) skip_next=1; prev="$w"; continue ;; # loaded by the program, not printed
       --env-file=*|--env=*) prev="$w"; continue ;;
+      --exclude|--include|--exclude-dir|--glob|-g) skip_next=1; prev="$w"; continue ;; # a file filter, not a file read
+      --exclude=*|--include=*|--exclude-dir=*|--glob=*) prev="$w"; continue ;;
       -e|--regexp|--expression) skip_pattern=""; skip_next=1; prev="$w"; continue ;; # a pattern follows
       -f|--file) skip_pattern=""; prev="$w"; continue ;; # a file follows: checked
       -*=*) w="${w#*=}" ;;
@@ -273,8 +312,14 @@ check_segment() {
   [ ${#words[@]} -eq 0 ] && return 0
   # a whole command passed as one quoted word (env -S "cmd", or a quoted command line)
   case "${words[0]}" in *" "*) check_command "${words[0]}"; return ;; esac
+  # $(<file) and a bare "< file" print the file, like cat
+  case "${words[0]}" in
+    "<") check_secret_args cat "${words[@]:1}"; return ;;
+    "<"*) check_secret_args cat "${words[0]#<}" "${words[@]:1}"; return ;;
+  esac
   local prog="${words[0]##*/}"
   case "$prog" in
+    grep|egrep|fgrep|rg) check_recursive_grep "$prog" "${words[@]:1}" ;;
     bash|sh|zsh|dash|ksh)
       local i
       for ((i=1; i<${#words[@]}; i++)); do
