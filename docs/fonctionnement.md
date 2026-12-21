@@ -15,14 +15,16 @@ construit ainsi.
 Dans un **thread de Projet**, chaque repo du Projet est cloné et son `CLAUDE.md`, son
 `.claude/CLAUDE.md` et ses `.claude/rules/` (sans `paths:`) sont chargés, ainsi que ses skills,
 agents et commandes. En revanche ses `.claude/settings.json` (hooks, permissions, `env`) et
-`.mcp.json` ne sont pas appliqués. C'est pour ça qu'O2 met l'essentiel dans CLAUDE.md, règles,
-skills et agents, et réserve les hooks aux modes plugin et local.
+`.mcp.json` ne sont pas appliqués, et les settings utilisateur (`~/.claude/settings.json`) non
+plus, même remplis par le script de setup cloud : les outils d'un thread sont exécutés par un
+serveur (`claude mcp serve`) qui ignore hooks et règles `deny`. C'est pour ça qu'O2 met
+l'essentiel dans CLAUDE.md, règles, skills et agents, et réserve les hooks au terminal local.
 
 ## Pourquoi un CLAUDE.md si court
 
 Chaque ligne de CLAUDE.md est relue à chaque message et prend un peu d'attention sur chaque
 tâche, pertinente ou non. Les études et la documentation convergent : au-delà de ~200 lignes,
-l'adhérence baisse. O2 vise environ 110 lignes toujours chargées (CLAUDE.md + 3 règles), et ne contient
+l'adhérence baisse. O2 vise environ 115 lignes toujours chargées (CLAUDE.md + 3 règles), et ne contient
 que des principes qui s'appliquent à presque toutes les tâches. Le reste vit dans des skills.
 
 Pourquoi pas de règles par langage (`paths: "**/*.ts"`) ? Parce qu'une règle avec `paths:` ne se

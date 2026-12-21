@@ -137,6 +137,26 @@ HOME="$H15" "$ROOT/install.sh" >/dev/null 2>&1; HOME="$H15" "$ROOT/install.sh" >
 HOME="$H15" "$ROOT/install.sh" --uninstall >/dev/null 2>&1
 ok "user deny rules kept" '[ "$(jq ".permissions.deny | length" "$H15/.claude/settings.json")" -eq "$(jq ".permissions.deny | length" "$ROOT/settings/settings.user.json")" ]'
 
+# autoMemoryEnabled: no longer set; taken back on upgrade only where O2 had set it
+H16="$base/h16"; mkdir -p "$H16/.claude"
+HOME="$H16" "$ROOT/install.sh" >/dev/null 2>&1
+ok "fresh install leaves autoMemoryEnabled alone" '! jq -e "has(\"autoMemoryEnabled\")" "$H16/.claude/settings.json" >/dev/null && ! jq -e "has(\"autoMemoryEnabled\")" "$H16/.claude/.o2-added-keys" >/dev/null'
+H17="$base/h17"; mkdir -p "$H17/.claude"
+HOME="$H17" "$ROOT/install.sh" >/dev/null 2>&1 # simulate v1.5.0: O2 had added the key
+jq '.autoMemoryEnabled = true' "$H17/.claude/settings.json" > "$H17/t" && mv "$H17/t" "$H17/.claude/settings.json"
+jq '.autoMemoryEnabled = true' "$H17/.claude/.o2-added-keys" > "$H17/t" && mv "$H17/t" "$H17/.claude/.o2-added-keys"
+HOME="$H17" "$ROOT/install.sh" >/dev/null 2>&1
+ok "upgrade removes the autoMemoryEnabled O2 added" '! jq -e "has(\"autoMemoryEnabled\")" "$H17/.claude/settings.json" >/dev/null && ! jq -e "has(\"autoMemoryEnabled\")" "$H17/.claude/.o2-added-keys" >/dev/null'
+H18="$base/h18"; mkdir -p "$H18/.claude"
+HOME="$H18" "$ROOT/install.sh" >/dev/null 2>&1
+jq '.autoMemoryEnabled = false' "$H18/.claude/settings.json" > "$H18/t" && mv "$H18/t" "$H18/.claude/settings.json"
+jq '.autoMemoryEnabled = true' "$H18/.claude/.o2-added-keys" > "$H18/t" && mv "$H18/t" "$H18/.claude/.o2-added-keys"
+HOME="$H18" "$ROOT/install.sh" >/dev/null 2>&1
+ok "upgrade keeps an autoMemoryEnabled the user changed" '[ "$(jq .autoMemoryEnabled "$H18/.claude/settings.json")" = "false" ]'
+H19="$base/h19"; mkdir -p "$H19/.claude"; echo '{"autoMemoryEnabled":true}' > "$H19/.claude/settings.json"
+HOME="$H19" "$ROOT/install.sh" >/dev/null 2>&1; HOME="$H19" "$ROOT/install.sh" >/dev/null 2>&1
+ok "autoMemoryEnabled set before O2 is kept" '[ "$(jq .autoMemoryEnabled "$H19/.claude/settings.json")" = "true" ]'
+
 rm -rf "$base"
 echo "install: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

@@ -30,12 +30,16 @@ Report what is really loaded, not what should be. Use only harmless probes.
    named `o2`, `~/.claude/o2`, or the plugin cache) and report its version and, if it is a git
    checkout, its branch and short commit. Report the session's start directory (`pwd`) and
    whether it is the root of the repo holding `.claude/settings.json`: if not, that explains
-   missing hooks.
-5. **Mode**: deduce it. Guidelines without hooks → Project repo (mode A) or a session started
-   outside the repo that holds `.claude/settings.json`. Hooks and `o2:` skills → plugin (B).
+   missing repo hooks. If `~/.claude/o2` exists and `~/.claude/settings.json` holds the O2 hooks
+   while the probes passed, O2 is installed but its hooks don't run: that is a Claude Projects
+   thread (tools run through `claude mcp serve`, which applies no hooks and no `deny` rules),
+   whatever installed O2.
+5. **Mode**: deduce it. Guidelines without hooks → Projects thread (mode A, with or without
+   the cloud setup script) or a local session started outside the repo that holds
+   `.claude/settings.json`. Hooks and `o2:` skills → plugin (B).
    Hooks and unprefixed skills → local install (C). Both prefixed and unprefixed skills → two
    modes at once (duplicates).
 6. **Report** as a short table: component, expected, seen, status. End with the one or two
    fixes that matter (see the README's "Dépannage" section), not a list of everything. Hooks
-   missing in a Projects thread: the fix is to run `install.sh` from the cloud environment's
-   setup script (README, mode C).
+   missing in a Projects thread are expected and have no fix: say that the CLAUDE.md safety
+   rules are the only guard there. Don't suggest the cloud setup script for hooks.

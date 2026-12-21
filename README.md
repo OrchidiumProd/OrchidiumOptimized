@@ -34,7 +34,7 @@ Claude l'applique dans tous tes projets.
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 500}}}%%
 flowchart TB
-    A["<b>Toujours chargé</b> (~110 lignes)<br/>CLAUDE.md : comment travailler (priorités, vérif, git)<br/>.claude/rules/ : contexte et tokens · sous-agents · mémoire"]
+    A["<b>Toujours chargé</b> (~115 lignes)<br/>CLAUDE.md : comment travailler (priorités, vérif, git)<br/>.claude/rules/ : contexte et tokens · sous-agents · mémoire"]
     A --> S["<b>Skills</b> (à la demande)<br/>clarify, equip, write-plan, execute-plan,<br/>tdd, root-cause, prove-done,<br/>finish-branch, handoff, pickup,<br/>remember, self-check, context-audit,<br/>o2-review"]
     A --> G["<b>Sous-agents</b> (isolés)<br/>scout, researcher, test-runner,<br/>reviewer, implementer, doc-writer"]
     A --> H["<b>Hooks</b> (automatiques)<br/>contexte de session, guide de compaction,<br/>garde-fous bash et secrets,<br/>auto-format, notifications"]
@@ -43,7 +43,7 @@ flowchart TB
 L'idée directrice : **peu de choses toujours chargées, beaucoup de choses disponibles à la
 demande, et des garde-fous automatiques pour ce qui ne doit jamais être oublié.**
 
-Coût fixe mesuré : environ 1 600 tokens pour le CLAUDE.md et les règles, plus environ 810 tokens
+Coût fixe mesuré : environ 1 700 tokens pour le CLAUDE.md et les règles, plus environ 700 tokens
 pour les descriptions des skills et agents (environ 4 caractères par token). Les hooks ne coûtent
 rien en contexte.
 
@@ -56,7 +56,11 @@ même temps, les skills apparaissent en double (`handoff` et `o2:handoff`).
 | --- | --- | --- |
 | A. Repo dans un Projet | Tes Projets sur claude.ai/code | CLAUDE.md, règles, skills, agents |
 | B. Plugin | Sessions locales, ou cloud hors Projet | Skills, agents, hooks + injection du CLAUDE.md |
-| C. Installation locale | Ton terminal, ou un environnement cloud | Tout, y compris statusline et settings |
+| C. Installation locale | Ton terminal | Tout, y compris statusline et settings |
+
+**Dans un thread de Projet, aucun hook ni aucune règle `deny` ne s'applique, quel que soit le
+mode** : c'est vérifié avec O2 v1.5.0 installé par le script de setup cloud. Là, seules les
+consignes (CLAUDE.md, règles, skills) protègent.
 
 ### Mode A : ajouter O2 à un Projet (zéro installation)
 
@@ -66,12 +70,11 @@ même temps, les skills apparaissent en double (`handoff` et `o2:handoff`).
 3. C'est tout : chaque nouveau thread clone O2 et charge son `CLAUDE.md`, ses règles, ses
    skills et ses agents, à côté du repo sur lequel tu travailles.
 
-À savoir : dans un thread de Projet, **les hooks et les settings d'O2 ne s'exécutent pas**. Claude
-Code ne lit le `.claude/settings.json` d'un repo que si la session démarre à sa racine, et un
-thread de Projet démarre dans le dossier parent des repos. Pour les avoir aussi, lance `install.sh` depuis le
-**script de setup de l'environnement cloud** (mode C, voir plus bas) : il installe O2 au niveau
-utilisateur, hooks compris, au démarrage de chaque thread. Tu peux alors retirer O2 des repos du
-Projet, pour ne pas charger son CLAUDE.md deux fois.
+À savoir : dans un thread de Projet, **les hooks et les settings d'O2 ne s'exécutent pas**, ni
+ceux du repo, ni ceux installés au niveau utilisateur par le script de setup cloud. Les outils
+d'un thread y sont exécutés par un serveur (`claude mcp serve`) qui n'applique pas les settings.
+Garde donc O2 dans les repos du Projet : c'est ce qui charge son CLAUDE.md, ses règles, ses skills
+et ses agents.
 
 ### Mode B : installer le plugin
 
@@ -90,8 +93,9 @@ Avant Claude Code v2.1.275, en deux étapes :
 
 Pour le cloud : ajoute la marketplace `OrchidiumProd/OrchidiumOptimized` sur
 [claude.ai/customize/plugins](https://claude.ai/customize/plugins), active `o2`, puis démarre
-une nouvelle session. Ce chemin n'a pas encore été testé en conditions réelles avec les hooks :
-vérifie avec `/hooks` dans la session.
+une nouvelle session. Ce chemin n'a pas encore été testé en conditions réelles. Dans un thread
+de Projet, ses hooks ne tourneront très probablement pas (voir plus haut) ; dans une session
+cloud hors Projet, vérifie avec `self-check`.
 
 Les hooks ont besoin de `jq` pour être rapides ; sans `jq`, ils utilisent un analyseur de secours
 et continuent de protéger (le hook de démarrage le signale).
@@ -117,10 +121,15 @@ Il peut aussi servir de **script de setup d'un environnement cloud**
 (claude.ai/code > environnement > Setup script) :
 
 ```bash
-rm -rf /tmp/o2 && git clone --depth 1 --branch v1.5.0 https://github.com/OrchidiumProd/OrchidiumOptimized /tmp/o2 && /tmp/o2/install.sh
+rm -rf /tmp/o2 && git clone --depth 1 --branch v1.5.1 https://github.com/OrchidiumProd/OrchidiumOptimized /tmp/o2 && /tmp/o2/install.sh || echo "O2: setup failed, continuing without it"
 ```
 
-Cette ligne installe une version figée (le tag `v1.5.0`), pas le dernier état de `main` : une
+La fin de la ligne (`|| echo …`) évite qu'un échec (tag absent, réseau) bloque le démarrage.
+Dans un thread de Projet, ce setup n'apporte ni hooks ni règles `deny` (voir plus haut). Qu'il
+apporte les skills et agents d'O2 à un Projet qui n'a pas O2 dans ses repos n'est pas encore
+vérifié : lance `self-check` dans un tel thread pour le savoir.
+
+Cette ligne installe une version figée (le tag `v1.5.1`), pas le dernier état de `main` : une
 modification d'O2 n'atteint tes threads que quand tu changes ce numéro. Les nouveautés de
 chaque version sont dans le [CHANGELOG](CHANGELOG.md).
 
@@ -131,7 +140,7 @@ chaque version sont dans le [CHANGELOG](CHANGELOG.md).
 | `/context` | Le CLAUDE.md d'O2 et les 3 règles sous « Memory files » |
 | `/skills` | `clarify`, `write-plan`, `handoff`… |
 | `/agents` | `scout`, `reviewer`, `test-runner`… |
-| `/hooks` | Les hooks O2 (modes B et C seulement) |
+| `/hooks` | Les hooks O2 (modes B et C, hors thread de Projet) |
 
 Ou plus simple : demande « quels skills et agents O2 as-tu ? ».
 
@@ -251,7 +260,7 @@ bon moment.
 Tu peux les appeler explicitement : « demande au scout où on gère l'authentification »,
 « fais relire le diff par le reviewer contre docs/specs/x.md ».
 
-### Hooks (modes B et C)
+### Hooks (modes B et C, hors thread de Projet)
 
 | Hook | Quand | Ce qu'il fait |
 | --- | --- | --- |
@@ -265,15 +274,14 @@ Tu peux les appeler explicitement : « demande au scout où on gère l'authentif
 Les scripts sont dans [hooks/scripts/](hooks/scripts/), en bash, et ne disent rien quand tout
 va bien. Ils sont couverts par des tests ([tests/](tests/)) lancés par la CI à chaque PR.
 
-En mode Projet, aucun de ces hooks ne tourne : le CLAUDE.md demande alors à Claude de ne pas lire
-les fichiers secrets, mais c'est une consigne, pas une garantie.
+Dans un thread de Projet, aucun de ces hooks ne tourne, ni les règles `deny`, même installés par
+le script de setup cloud : le CLAUDE.md demande alors à Claude de traiter ses règles de sécurité
+comme des limites strictes, mais c'est une consigne, pas une garantie.
 
-Les hooks déclarés dans le `.claude/settings.json` d'un repo ne se chargent que si la session
-démarre à la racine de ce repo. Ajouté comme second repo d'un Projet, ou ouvert depuis un dossier
-parent, O2 n'apporte donc pas ses hooks : pour les avoir partout, passe par le mode B ou C.
-Pour les Projets claude.ai, la solution recommandée est le mode C en **script de setup de
-l'environnement cloud** (voir plus haut) : chaque thread démarre alors avec les garde-fous.
-`self-check` te dit si c'est le cas.
+En local, les hooks déclarés dans le `.claude/settings.json` d'un repo ne se chargent que si la
+session démarre à la racine de ce repo. Ouvert depuis un dossier parent, O2 n'apporte donc pas ses
+hooks : pour les avoir partout sur ta machine, passe par le mode B ou C. `self-check` te dit ce
+qui tourne vraiment.
 
 ## 6. La mémoire
 
@@ -288,8 +296,7 @@ O2 range chaque information au niveau le moins cher qui la rend disponible au bo
 | Retours sur O2 | Une issue `o2-feedback` sur le repo O2, jamais dans le projet | Jamais automatiquement : `/o2-review` les lit quand tu fais évoluer O2 | Une ligne datée chaque fois qu'une consigne O2 a gêné, manqué ou s'est trompée. `prove-done` les liste en fin de tâche et propose d'ouvrir l'issue, avec ton accord à chaque fois |
 | Mémoire du Projet | Réglages du Projet claude.ai | Chaque thread du Projet | Règles communes à tous tes threads |
 
-Pourquoi une mémoire versionnée dans le repo ? La « mémoire auto » de Claude Code (activée par
-`install.sh`) est stockée sur la machine (`~/.claude/projects/…`) : elle **n'existe pas dans les
+Pourquoi une mémoire versionnée dans le repo ? La « mémoire auto » de Claude Code est stockée sur la machine (`~/.claude/projects/…`) : elle **n'existe pas dans les
 sessions cloud** et n'est pas partagée. `.claude/memory/` suit le code partout.
 
 Bonnes pratiques :
@@ -393,7 +400,7 @@ O2 ne les réécrit pas : elles sont maintenues par Anthropic et bien faites.
 
 | Symptôme | Cause et solution |
 | --- | --- |
-| Pas de hooks dans un thread de Projet | Normal : les threads de Projet n'exécutent pas les hooks des repos. Lance `install.sh` depuis le script de setup de l'environnement cloud (mode C) ; `self-check` confirme le résultat |
+| Pas de hooks dans un thread de Projet | Normal : un thread de Projet n'applique ni hooks ni règles `deny`, même installés par le script de setup cloud. Rien à corriger côté O2 : les consignes du CLAUDE.md prennent le relais |
 | Skills en double (`handoff` et `o2:handoff`) | Deux modes actifs en même temps. Garde-en un seul |
 | Les skills O2 n'apparaissent pas dans un thread | Thread trop ancien ou environnement auto-hébergé : démarre un nouveau thread |
 | Un skill O2 masque un skill de ton projet | Même nom : renomme le tien, ou masque celui d'O2 avec `skillOverrides` |

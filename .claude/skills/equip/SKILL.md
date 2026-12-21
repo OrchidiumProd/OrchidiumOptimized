@@ -19,7 +19,12 @@ description to every message: fewer, sharper skills win.
 3. **Search, most trusted source first**: the built-in Anthropic marketplace (the "Built in"
    entry of `claude plugin marketplace list`; `/plugin` > Discover), Anthropic's
    `anthropics/skills`, the user's organization skills when the session offers a skill-search
-   tool, and community sources only if the user agrees. Delegate wide web searches to the `researcher` agent.
+   tool, and community sources only if the user agrees. Delegate wide web searches to the
+   `researcher` agent if subagents are allowed here, otherwise search yourself.
+   In a cloud session (`CLAUDE_CODE_REMOTE` set) the marketplace can't be browsed and the GitHub
+   API only reaches the project's repos, but public git works: clone each source read-only
+   (`git clone --depth 1 https://github.com/anthropics/skills /tmp/equip/skills`, same for
+   `anthropics/claude-plugins-official`) and read its `SKILL.md` files on disk.
 4. **Shortlist at most 3**, each tied to a kind of work from step 1 that will recur. Drop
    anything generic, overlapping, or that the project does once.
 5. **Vet before proposing**: read the whole `SKILL.md` and every script or hook it ships.
