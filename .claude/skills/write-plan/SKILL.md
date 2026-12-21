@@ -10,7 +10,8 @@ A plan in a file lets the session be cleared and the work resumed without draggi
 
 Input: $ARGUMENTS (a spec path or a goal). If there is no agreed goal yet, use `clarify` first.
 
-1. Explore just enough: delegate broad searches to the `scout` agent; read the key files yourself.
+1. Explore just enough: delegate broad searches to the `scout` agent if subagents are allowed
+   here; read the key files yourself.
 2. Write `docs/plans/<yyyy-mm-dd>-<slug>.md` (or the project's plan location) with:
    - **Goal** and link to the spec
    - **Context**: key files as `path:line`, conventions to follow, gotchas found

@@ -40,6 +40,20 @@ same "README catalogue agents" "$agents" "$(table '^### Sous-agents' '^### Hooks
 same "plugin.json agents" "$agents" "$(jq -r '.agents[]' .claude-plugin/plugin.json | sed 's#.*/##; s#\.md$##' | sorted)"
 same "plugin.json agent paths exist" "ok" "$(jq -r '.agents[]' .claude-plugin/plugin.json | while read -r p; do [ -f "$p" ] || echo "missing $p"; done | grep . || echo ok)"
 
+# 7. Fixed cost quoted in the README and docs (4 characters per token), within 10 %
+near() { [ -n "$2" ] && [ $(( $1 * 10 )) -ge $(( $2 * 9 )) ] && [ $(( $1 * 10 )) -le $(( $2 * 11 )) ] && echo ok; }
+always_chars="$(cat CLAUDE.md .claude/rules/*.md | wc -c | tr -d ' ')"
+always_lines="$(cat CLAUDE.md .claude/rules/*.md | wc -l | tr -d ' ')"
+desc_chars="$(for f in .claude/skills/*/SKILL.md .claude/agents/*.md; do
+  grep -q '^disable-model-invocation: true' "$f" || sed -n 's/^description: *//p' "$f"; done | tr -d '\n' | wc -c | tr -d ' ')"
+cost="$(grep -m1 '^Coût fixe mesuré' -A1 README.md | tr '\n' ' ' | tr -d ' ' )"
+quoted_always="$(printf '%s' "$cost" | sed -n 's/^Coûtfixemesuré:environ\([0-9]*\)tokens.*/\1/p')"
+quoted_desc="$(printf '%s' "$cost" | sed -n 's/.*plusenviron\([0-9]*\)tokens.*/\1/p')"
+same "README cost of CLAUDE.md + rules (~$((always_chars / 4)) tokens)" "ok" "$(near "$((always_chars / 4))" "$quoted_always")"
+same "README cost of descriptions (~$((desc_chars / 4)) tokens)" "ok" "$(near "$((desc_chars / 4))" "$quoted_desc")"
+same "README diagram line count (~$always_lines)" "ok" "$(near "$always_lines" "$(sed -n 's/.*(~\([0-9]*\) lignes).*/\1/p' README.md | head -1)")"
+same "fonctionnement.md line count (~$always_lines)" "ok" "$(near "$always_lines" "$(sed -n 's/.*environ \([0-9]*\) lignes toujours.*/\1/p' docs/fonctionnement.md | head -1)")"
+
 # Version: the cloud setup line clones the tag of the current version, which has a CHANGELOG entry.
 version="$(jq -r .version .claude-plugin/plugin.json)"
 for f in README.md install.sh; do

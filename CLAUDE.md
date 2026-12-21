@@ -36,6 +36,7 @@ or "improvements" outside the task's scope.
   files, private keys or credential files: ask the user for the specific non-secret value needed.
 - Nothing irreversible without the user's go-ahead: force-push, history rewrite, deleting
   branches or data, production changes, messages sent outside the session.
+- In a Claude Projects thread no hook or `deny` rule runs: treat these rules as hard limits.
 - Small commits with messages that say why. Don't commit generated files or local config.
 
 ## Communication

@@ -6,7 +6,7 @@
 #   ./install.sh --dry-run    show what would happen
 #
 # Also usable as a cloud environment setup script:
-#   rm -rf /tmp/o2 && git clone --depth 1 --branch v1.5.0 https://github.com/OrchidiumProd/OrchidiumOptimized /tmp/o2 && /tmp/o2/install.sh
+#   rm -rf /tmp/o2 && git clone --depth 1 --branch v1.5.1 https://github.com/OrchidiumProd/OrchidiumOptimized /tmp/o2 && /tmp/o2/install.sh || echo "O2: setup failed, continuing without it"
 #
 # What it does (idempotent, backs up what it changes to ~/.claude/o2-backup-<date>/):
 #   1. copies the repo to ~/.claude/o2
@@ -197,8 +197,16 @@ merged="$(jq -n --argjson cur "$current" --argjson o2 "$o2_settings" '
   | .hooks = (reduce ($o2.hooks | keys[]) as $ev (($cur.hooks // {});
                .[$ev] = ((.[$ev] // []) + $o2.hooks[$ev])))
   | if has("statusLine") then . else .statusLine = $o2.statusLine end
-  | if has("autoMemoryEnabled") then . else .autoMemoryEnabled = true end
   | if has("$schema") then . else .["$schema"] = $o2["$schema"] end')"
+# O2 up to v1.5.0 turned autoMemoryEnabled on: take it back if O2 added it and it is unchanged
+# (object record: same value; v1.1 list record or no record on an upgrade: still true)
+if [ "$(jq -n --argjson cur "$current" --arg up "$upgrading" --slurpfile r <(cat "$CLAUDE_DIR/.o2-added-keys" 2>/dev/null || true) '
+    ($r[0] // null) as $rec | ($cur | has("autoMemoryEnabled")) and (
+      if ($rec | type) == "object" then ($rec | has("autoMemoryEnabled")) and $rec.autoMemoryEnabled == $cur.autoMemoryEnabled
+      elif ($rec | type) == "array" then ($rec | index("autoMemoryEnabled")) != null and $cur.autoMemoryEnabled == true
+      else $up != "" and $cur.autoMemoryEnabled == true end)' 2>/dev/null)" = "true" ]; then
+  merged="$(printf '%s' "$merged" | jq 'del(.autoMemoryEnabled)')"
+fi
 if [ -n "$DRY" ]; then echo "[dry-run] would write settings.json:"; echo "$merged"; else
   echo "$merged" > "$CLAUDE_DIR/settings.json"
   # remember the top-level keys O2 added and their values, so --uninstall removes them only if
@@ -212,8 +220,12 @@ if [ -n "$DRY" ]; then echo "[dry-run] would write settings.json:"; echo "$merge
   elif ! jq -e 'type == "object"' "$rec" >/dev/null 2>&1; then
     jq -n --argjson cur "$current" --argjson new "$merged" --argjson def "$defaults" --arg up "$upgrading" '
       ["statusLine","autoMemoryEnabled","$schema"]
+      | map(select(. as $k | $new | has($k)))
       | map(select(. as $k | ($cur | has($k) | not) or ($up != "" and $cur[$k] == $def[$k])))
       | map({key: ., value: $new[.]}) | from_entries' > "$rec"
+  fi
+  if jq -e 'type == "object"' "$rec" >/dev/null 2>&1; then
+    jq 'del(.autoMemoryEnabled)' "$rec" > "$rec.tmp" && mv "$rec.tmp" "$rec"
   fi
   # deny rules O2 added (not ones you already had), so --uninstall removes only those
   # (an upgrade from a version that kept no record adopts O2's rules, which it had added)
