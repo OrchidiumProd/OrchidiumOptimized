@@ -3,6 +3,20 @@
 Les versions d'O2. Chaque version publiée a un tag `vX.Y.Z` sur `main`, que le script de setup
 cloud clone (voir le README, mode C).
 
+## [1.7.1] - 2026-12-22
+
+Correctifs de `guard-bash` :
+
+- Les commandes placées après un mot-clé du shell (`if`, `then`, `else`, `do`, `while`, `!`…), après
+  une `{` en début de ligne, ou coupées par un `\` en fin de ligne sont maintenant vérifiées :
+  `if true; then rm -rf /; fi` passait. `if [ -f .env ]` n'est plus bloqué à tort.
+- Analyse bien plus rapide : un heredoc de 2 000 lignes dépassait le délai de 10 s, et la commande
+  passait sans contrôle. Si le hook échoue ou dépasse quand même le délai, la commande est bloquée
+  (`"onFailure": "block"`, Claude Code v2.1.295 ou plus).
+- Bloqués : `rm -rf ../..` et tout chemin qui finit par `/..`, `find … -name .env -exec cat {}`.
+- Confirmation demandée : `git clean --force`, `git checkout -f`, `git switch -f` et
+  `--discard-changes`.
+
 ## [1.7.0] - 2026-12-22
 
 - `guard-bash` demande confirmation dans trois nouveaux cas :

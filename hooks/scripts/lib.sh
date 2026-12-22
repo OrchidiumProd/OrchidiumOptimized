@@ -31,9 +31,15 @@ decide() {
 # is_secret_path <path>: true if the path looks like a secret file (case-insensitive,
 # since macOS and Windows file systems are).
 is_secret_path() {
-  local path name
-  path="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
-  name="${path##*/}"
+  local rc
+  # not tr: guard-bash calls this for each word of a command, and a process each time is too slow
+  shopt -s nocasematch
+  match_secret_path "$1"; rc=$?
+  shopt -u nocasematch
+  return $rc
+}
+match_secret_path() {
+  local path="$1" name="${1##*/}"
   case "$name" in
     .env.example|.env.sample|.env.template|.env.dist|*.example|*.sample|*.pub|known_hosts|known_hosts.old|authorized_keys) return 1 ;;
     .env|.env.*|.envrc|*.pem|*.key|*.p12|*.pfx|*.keystore|*.jks|*.tfvars|*.tfvars.json) return 0 ;;

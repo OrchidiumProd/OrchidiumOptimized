@@ -6,7 +6,7 @@
 #   ./install.sh --dry-run    show what would happen
 #
 # Also usable as a cloud environment setup script:
-#   rm -rf /tmp/o2 && git clone --depth 1 --branch v1.7.0 https://github.com/OrchidiumProd/OrchidiumOptimized /tmp/o2 && /tmp/o2/install.sh || echo "O2: setup failed, continuing without it"
+#   rm -rf /tmp/o2 && git clone --depth 1 --branch v1.7.1 https://github.com/OrchidiumProd/OrchidiumOptimized /tmp/o2 && /tmp/o2/install.sh || echo "O2: setup failed, continuing without it"
 #
 # What it does (idempotent, backs up what it changes to ~/.claude/o2-backup-<date>/):
 #   1. copies the repo to ~/.claude/o2
