@@ -125,7 +125,7 @@ Il peut aussi servir de **script de setup d'un environnement cloud**
 (claude.ai/code > environnement > Setup script) :
 
 ```bash
-rm -rf /tmp/o2 && git clone --depth 1 --branch v1.7.0 https://github.com/OrchidiumProd/OrchidiumOptimized /tmp/o2 && /tmp/o2/install.sh || echo "O2: setup failed, continuing without it"
+rm -rf /tmp/o2 && git clone --depth 1 --branch v1.7.1 https://github.com/OrchidiumProd/OrchidiumOptimized /tmp/o2 && /tmp/o2/install.sh || echo "O2: setup failed, continuing without it"
 ```
 
 La fin de la ligne (`|| echo …`) évite qu'un échec (tag absent, réseau) bloque le démarrage.
@@ -134,7 +134,7 @@ apporte les skills et agents d'O2 à un Projet qui n'a pas O2 dans ses repos n'e
 vérifié : lance `self-check` dans un tel thread pour le savoir. Son CLAUDE.md, lui, n'y est
 probablement pas chargé : dans un thread où le setup avait installé O2, seul celui du repo O2 l'était.
 
-Cette ligne installe une version figée (le tag `v1.7.0`), pas le dernier état de `main` : une
+Cette ligne installe une version figée (le tag `v1.7.1`), pas le dernier état de `main` : une
 modification d'O2 n'atteint tes threads que quand tu changes ce numéro. Les nouveautés de
 chaque version sont dans le [CHANGELOG](CHANGELOG.md).
 
@@ -275,7 +275,7 @@ Tu peux les appeler explicitement : « demande au scout où on gère l'authentif
 | --- | --- | --- |
 | `session-context` | Démarrage, reprise, après `/clear` et compaction | Donne à Claude branche, fichiers modifiés, présence d'un `HANDOFF.md`, index mémoire, pour le repo de départ ou, si la session démarre dans un dossier parent, pour chaque repo qu'il contient (et, en mode plugin, le CLAUDE.md d'O2) |
 | `compact-guide` | Avant une compaction | Dit quoi garder dans le résumé : objectif, décisions, fichiers, commandes, prochaines étapes |
-| `guard-bash` | Avant chaque commande shell (Bash et PowerShell) | Bloque une suppression récursive de `/`, `~`, `$HOME`, du dossier courant, de `..`, `*` ou d'un dossier système (même au milieu d'autres cibles, écrits `/./`, `$PWD` ou en chemin complet), le force-push ou la suppression de main/master (y compris `HEAD` depuis main), et la lecture, la copie ou l'envoi de secrets via le shell (`cat`, `grep`, `sed`, `cp .env`, `scp`, `docker cp`, `$(<.env)`…), y compris derrière `bash -c` ou `-lc`, `eval`, `sudo -u`, `env`, `xargs`, `timeout`, `\rm`, `( … )` ou `$( … )` ; demande confirmation pour `git reset --hard`, `git clean -f`, `branch -D`, `checkout -- .`, un `find . -delete` sans filtre, `rm -rf .git`, `rm -rf ~/.claude`, une recherche récursive (`grep -r`, `rg --hidden`) sur un dossier qui contient un fichier secret, tout force-push, l'ajout d'un fichier secret à git (`git add .env`, ou `git add -A` s'il n'est pas ignoré), un script téléchargé exécuté sans être lu (`curl … \| sh`, `bash <(curl …)`, `irm … \| iex`), et des suppressions définitives (`gh repo delete`, `gh api -X DELETE`, `kubectl delete`, `terraform destroy`, `docker volume rm`, `docker system prune`, `dropdb`, `mkfs`, `dd` vers un disque). C'est un filet de sécurité contre les erreurs, pas une barrière contre un contournement délibéré : les globs (`cat .e*`), les variables (`f=.env; cat $f`), les substitutions et le code d'autres langages (`python3 -c 'open(".env")'`) ne sont pas analysés, et les secrets en variables d'environnement (`env`, `printenv`) ne sont pas protégés. Le texte entre guillemets (message de commit, motif de `grep`) n'est pas pris pour un fichier |
+| `guard-bash` | Avant chaque commande shell (Bash et PowerShell) | Bloque une suppression récursive de `/`, `~`, `$HOME`, du dossier courant, de `..`, `../..`, `*` ou d'un dossier système (même au milieu d'autres cibles, écrits `/./`, `$PWD` ou en chemin complet), le force-push ou la suppression de main/master (y compris `HEAD` depuis main), et la lecture, la copie ou l'envoi de secrets via le shell (`cat`, `grep`, `sed`, `cp .env`, `scp`, `docker cp`, `$(<.env)`…), y compris derrière `bash -c` ou `-lc`, `eval`, `sudo -u`, `env`, `xargs`, `timeout`, `\rm`, `( … )`, `$( … )`, `if … then`, `for … do` ou `find -exec` pour les secrets ; demande confirmation pour `git reset --hard`, `git clean -f`, `branch -D`, `checkout -- .`, `checkout -f`, `switch --discard-changes`, un `find . -delete` sans filtre, `rm -rf .git`, `rm -rf ~/.claude`, une recherche récursive (`grep -r`, `rg --hidden`) sur un dossier qui contient un fichier secret, tout force-push, l'ajout d'un fichier secret à git (`git add .env`, ou `git add -A` s'il n'est pas ignoré), un script téléchargé exécuté sans être lu (`curl … \| sh`, `bash <(curl …)`, `irm … \| iex`), et des suppressions définitives (`gh repo delete`, `gh api -X DELETE`, `kubectl delete`, `terraform destroy`, `docker volume rm`, `docker system prune`, `dropdb`, `mkfs`, `dd` vers un disque). C'est un filet de sécurité contre les erreurs, pas une barrière contre un contournement délibéré : les globs (`cat .e*`), les variables (`f=.env; cat $f`), les substitutions et le code d'autres langages (`python3 -c 'open(".env")'`) ne sont pas analysés, et les secrets en variables d'environnement (`env`, `printenv`) ne sont pas protégés. Le texte entre guillemets (message de commit, motif de `grep`) n'est pas pris pour un fichier. Si le garde-fou échoue ou dépasse 10 s, la commande est bloquée (`onFailure`, Claude Code v2.1.295 ou plus) |
 | `guard-secrets` | Avant lecture, écriture ou recherche (outil Grep) dans un fichier, notebooks compris | Bloque `.env`, `*.pem`, `*.key`, clés SSH privées, credentials (dont `~/.git-credentials`, le jeton de Claude Code, gcloud et les comptes de service) ; `.env.example` et les clés publiques `.pub` restent lisibles |
 | `auto-format` | Après chaque édition | Formate le fichier seulement si le projet est configuré pour ce formateur : Prettier local, Ruff ou Black configurés dans `pyproject.toml`, gofmt avec `go.mod`, rustfmt avec `Cargo.toml`, shfmt avec `.editorconfig` |
 | `notify` | Quand Claude attend ou a fini | Notification bureau (macOS, Linux) ; rien dans le cloud |
@@ -419,6 +419,7 @@ O2 ne les réécrit pas : elles sont maintenues par Anthropic et bien faites.
 | `pickup` ne trouve pas de `HANDOFF.md` dans un nouveau thread cloud | Le fichier n'avait pas été commité : `handoff` le commite désormais sur la branche de travail en cloud |
 | `install.sh` refuse de démarrer | Installe `jq` |
 | Sous Windows, les hooks échouent | Ce sont des scripts bash : installe Git for Windows (Git Bash) |
+| Toutes les commandes shell sont bloquées | Le script `guard-bash.sh` est absent ou plante : relance `install.sh` (ou réinstalle le plugin) |
 | Un hook bloque une commande légitime | Lance-la toi-même dans le terminal, ou adapte [hooks/scripts/guard-bash.sh](hooks/scripts/guard-bash.sh) |
 | Claude ignore une règle | Vérifie `/context`. Si la règle doit être absolue, transforme-la en hook ou en règle `deny` |
 

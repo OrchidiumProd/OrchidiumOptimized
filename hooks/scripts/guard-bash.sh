@@ -43,15 +43,25 @@ norm_target() {
 
 is_danger() {
   case "$DANGER_TARGETS" in *" $1 "*) return 0 ;; esac
+  case "$1" in */..) return 0 ;; esac # ../.., or any path that climbs back to a parent
   [ -z "$POWERSHELL" ] && return 1
-  case "$(lower "$1")" in
+  to_lower "$1"
+  case "$LOWERED" in
     [a-z]:|[a-z]:/windows|[a-z]:/users|[a-z]:/program*files*|\$env:userprofile|\$env:homepath|\$env:systemroot|\$env:systemdrive|\$home) return 0 ;;
     [a-z]:/users/*/*) return 1 ;;
     [a-z]:/users/*) return 0 ;;
   esac
   return 1
 }
-lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+
+# to_lower <text>: sets LOWERED to the text in lowercase, without starting a process (PowerShell
+# needs it for each command) nor ${x,,}, which bash 3.2 on macOS lacks.
+to_lower() {
+  local up=ABCDEFGHIJKLMNOPQRSTUVWXYZ low=abcdefghijklmnopqrstuvwxyz i
+  LOWERED="$1"
+  case "$1" in *[[:upper:]]*) ;; *) return 0 ;; esac
+  for ((i=0; i<26; i++)); do LOWERED="${LOWERED//${up:i:1}/${low:i:1}}"; done
+}
 
 check_rm() { # args after rm
   local recursive="" a n
@@ -75,8 +85,30 @@ check_rm() { # args after rm
   done
 }
 
+# check_find_exec <args>: checks the commands find runs (-exec, -ok...), with {} standing for the
+# secret file that -name or -path selects, if any.
+check_find_exec() {
+  local w prev="" before="" secret="{}" run=()
+  for w in "$@"; do
+    case "$prev" in -name|-iname|-path|-ipath|-wholename|-iwholename)
+      case "$before" in !|-not) ;; *) is_secret_path "${w//\*/}" && secret="${w//\*/}" ;; esac ;;
+    esac
+    before="$prev"; prev="$w"
+  done
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -exec|-execdir|-ok|-okdir)
+        shift; run=()
+        while [ $# -gt 0 ] && [ "$1" != ";" ] && [ "$1" != "+" ]; do run+=("${1//\{\}/$secret}"); shift; done
+        [ ${#run[@]} -gt 0 ] && check_secret_args "${run[0]##*/}" "${run[@]:1}" ;;
+      *) shift ;;
+    esac
+  done
+}
+
 check_find() { # args after find
   local w n filtered="" deleting=""
+  check_find_exec "$@"
   case " $* " in *" -delete "*|*" -exec rm "*|*" -execdir rm "*) deleting=1 ;; esac
   [ -z "$deleting" ] && return 0
   case " $* " in *" -name "*|*" -iname "*|*" -path "*|*" -ipath "*|*" -regex "*|*" -type "*|*" -mtime "*|*" -mmin "*|*" -newer "*|*" -empty "*|*" -size "*) filtered=1 ;; esac
@@ -128,13 +160,17 @@ check_git() { # args after git
       if [ -n "$force" ] && [ -n "$protected" ]; then decide deny "O2 guard: force-pushing to main/master is blocked."; fi
       if [ -n "$force" ] || [ -n "$lease" ]; then ask_reason="O2 guard: force push rewrites remote history. Confirm it is intended."; fi ;;
     reset) for a in ${rest[@]+"${rest[@]}"}; do [ "$a" = "--hard" ] && ask_reason="O2 guard: git reset --hard discards uncommitted work. Confirm it is intended."; done ;;
-    clean) for a in ${rest[@]+"${rest[@]}"}; do [[ "$a" =~ ^-[a-zA-Z]*f ]] && ask_reason="O2 guard: git clean -f deletes untracked files. Confirm it is intended."; done ;;
+    clean) for a in ${rest[@]+"${rest[@]}"}; do [[ "$a" =~ ^(--force$|-[a-zA-Z]*f) ]] && ask_reason="O2 guard: git clean -f deletes untracked files. Confirm it is intended."; done ;;
     stash) case "${rest[0]:-}" in drop|clear) ask_reason="O2 guard: git stash ${rest[0]} deletes stashed work for good. Confirm it is intended." ;; esac ;;
     branch) for a in ${rest[@]+"${rest[@]}"}; do [ "$a" = "-D" ] && ask_reason="O2 guard: git branch -D deletes a branch even if unmerged. Confirm it is intended."; done ;;
-    checkout|restore)
+    checkout|restore|switch)
       local saw_dd=""
       for a in ${rest[@]+"${rest[@]}"}; do
         [ "$a" = "--" ] && { saw_dd=1; continue; }
+        # -f, alone or in a group, but not in a branch name glued to -b or -c
+        if [ "$sub" != "restore" ] && [ -z "$saw_dd" ] && [[ "$a" =~ ^(--force|--discard-changes|-[^-bBcC]*f.*)$ ]]; then
+          ask_reason="O2 guard: git $sub $a discards uncommitted changes. Confirm it is intended."
+        fi
         if { [ -n "$saw_dd" ] || [ "$sub" = "checkout" ]; } && [ "$a" = "." ]; then ask_reason="O2 guard: this discards all uncommitted changes. Confirm it is intended."; fi
       done
       [ "$sub" = "restore" ] && [ "${rest[*]:-}" = "." ] && ask_reason="O2 guard: this discards all uncommitted changes. Confirm it is intended." ;;
@@ -209,16 +245,15 @@ note_runs() {
 }
 is_download() { case "$1" in curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod) return 0 ;; esac; return 1; }
 
-# powershell_prog <name>: the bash name of a PowerShell command, so the same checks apply.
+# powershell_prog <name>: sets PS_PROG to the bash name of a PowerShell command, so the same checks apply.
 powershell_prog() {
-  local p; p="$(lower "$1")"; p="${p%.exe}"
-  case "$p" in
-    remove-item|ri|rm|rd|rmdir|del|erase) echo rm ;;
-    copy-item|copy|cpi) echo cp ;;
-    move-item|move|mi) echo mv ;;
-    set-content|add-content|out-file|new-item|ni|test-path|get-childitem|gci|dir) echo touch ;; # names a file, prints none
-    format-volume|clear-disk) echo mkfs ;;
-    *) echo "$p" ;;
+  to_lower "$1"; PS_PROG="${LOWERED%.exe}"
+  case "$PS_PROG" in
+    remove-item|ri|rm|rd|rmdir|del|erase) PS_PROG="rm" ;;
+    copy-item|copy|cpi) PS_PROG="cp" ;;
+    move-item|move|mi) PS_PROG="mv" ;;
+    set-content|add-content|out-file|new-item|ni|test-path|get-childitem|gci|dir) PS_PROG="touch" ;; # names a file, prints none
+    format-volume|clear-disk) PS_PROG="mkfs" ;;
   esac
 }
 
@@ -326,13 +361,12 @@ check_secret_args() { # prog, args: deny if a secret file is read, copied, sourc
 # A segment that reads the previous one through a pipe starts with \002, one opened by ( with \003.
 split_command() {
   printf '%s' "$1" | sed -E 's/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/$\1/g' | awk '
-    BEGIN { RS = "\001" }
-    {
-      n = length($0); out = ""; sq = 0; dq = 0; sub_depth = 0
+    { # line by line, sq, dq and sub_depth carry over: indexing the whole command is slow in some awks
+      n = length($0); out = ""; joined = 0
       for (i = 1; i <= n; i++) {
         c = substr($0, i, 1); p = (i > 1) ? substr($0, i - 1, 1) : " "; nx = (i < n) ? substr($0, i + 1, 1) : " "
         if (sq) { if (c == "\047") sq = 0; out = out c; continue }
-        if (c == "\\") { out = out c nx; i++; continue }
+        if (c == "\\") { if (i == n) joined = 1; else out = out c nx; i++; continue } # \ at the end joins lines
         if (dq) {
           if (c == "\"") { dq = 0; out = out c; continue }
           if (c == "$" && nx == "(") { out = out "\n\003"; i++; sub_depth++; continue }
@@ -344,68 +378,75 @@ split_command() {
         if (c == "\"") { dq = 1; out = out c; continue }
         if (c == "|" && nx != "|" && p != "|" && p != ">") { out = out "\n\002"; if (nx == "&") i++; continue }
         if (c == "(") { out = out "\n\003"; continue }
-        if (c == ";" || c == "&" || c == "|" || c == ")" || c == "`" || c == "\n") { out = out "\n"; continue }
+        if (c == ";" || c == "&" || c == "|" || c == ")" || c == "`") { out = out "\n"; continue }
         if ((c == "{" || c == "}") && (p ~ /[ \t;]/) && (nx ~ /[ \t;]/)) { out = out "\n"; continue }
         out = out c
       }
-      printf "%s\n", out
+      printf "%s%s", out, (joined ? "" : "\n")
     }'
 }
 
 check_command() {
-  local segment link prev_runs="" download="" outer="$SEG_PROG"
-  while IFS= read -r segment; do
-    link=""
-    case "$segment" in $'\002'*) link=pipe ;; $'\003'*) link=sub ;; esac
-    [ -n "$link" ] && segment="${segment:1}"
-    [ "$link" = "pipe" ] || download=""
-    [ -n "${segment// /}" ] || continue
-    SEG_PROG=""; SEG_RUNS_STDIN=""; SEG_RUNS_NEXT=""
-    check_segment "$segment"
-    if { [ -n "$download" ] && [ -n "$SEG_RUNS_STDIN" ]; } || { [ "$link" = "sub" ] && [ -n "$prev_runs" ] && is_download "$SEG_PROG"; }; then
-      ask_reason="O2 guard: this runs a downloaded script without reading it. Download it to a file and read it first, or confirm."
+  local line link="" prev_runs="" download="" outer="$SEG_PROG" words=()
+  while IFS= read -r line; do
+    case "$line" in w*) words+=("${line#w}"); continue ;; esac
+    # an "s" line: the words of the segment before it are complete
+    if [ ${#words[@]} -gt 0 ]; then
+      SEG_PROG=""; SEG_RUNS_STDIN=""; SEG_RUNS_NEXT=""
+      check_segment "${words[@]}"
+      if { [ -n "$download" ] && [ -n "$SEG_RUNS_STDIN" ]; } || { [ "$link" = "sub" ] && [ -n "$prev_runs" ] && is_download "$SEG_PROG"; }; then
+        ask_reason="O2 guard: this runs a downloaded script without reading it. Download it to a file and read it first, or confirm."
+      fi
+      is_download "$SEG_PROG" && download=1
+      prev_runs="$SEG_RUNS_NEXT"
+      words=()
     fi
-    is_download "$SEG_PROG" && download=1
-    prev_runs="$SEG_RUNS_NEXT"
-  done <<< "$(split_command "$1")"
+    link=""
+    case "$line" in s$'\002') link=pipe ;; s$'\003') link=sub ;; esac
+    [ "$link" = "pipe" ] || download=""
+  done <<< "$(split_command "$1" | split_words; echo s)"
   SEG_PROG="$outer"; SEG_RUNS_STDIN=""; SEG_RUNS_NEXT=""
 }
 
-# split_words: the words of one simple command, one per line, with quotes and backslashes
-# removed. A quoted string stays one word, spaces included.
+# split_words: reads the segments of split_command and prints, for each, a line with "s" and its
+# \002 or \003 mark, then its words, one per line after a "w", with quotes and backslashes removed.
+# A quoted string stays one word, spaces included. One awk for all segments: a process per
+# segment made long commands outlast the hook's timeout.
 split_words() {
-  printf '%s' "$1" | awk '
-    BEGIN { RS = "\001" }
+  awk '
     {
-      n = length($0); w = ""; inw = 0; sq = 0; dq = 0
+      mark = substr($0, 1, 1); line = $0
+      if (mark == "\002" || mark == "\003") line = substr($0, 2); else mark = ""
+      print "s" mark
+      n = length(line); w = ""; inw = 0; sq = 0; dq = 0
       for (i = 1; i <= n; i++) {
-        c = substr($0, i, 1)
+        c = substr(line, i, 1)
         if (sq) { if (c == "\047") sq = 0; else w = w c; continue }
         if (dq) {
           if (c == "\"") dq = 0
-          else if (c == "\\" && i < n) { i++; w = w substr($0, i, 1) }
+          else if (c == "\\" && i < n) { i++; w = w substr(line, i, 1) }
           else w = w c
           continue
         }
-        if (c == " " || c == "\t" || c == "\n") { if (inw) { print w; w = ""; inw = 0 }; continue }
+        if (c == " " || c == "\t") { if (inw) { print "w" w; w = ""; inw = 0 }; continue }
         inw = 1
         if (c == "\047") sq = 1
         else if (c == "\"") dq = 1
-        else if (c == "\\") { if (i < n) { i++; w = w substr($0, i, 1) } }
+        else if (c == "\\") { if (i < n) { i++; w = w substr(line, i, 1) } }
         else w = w c
       }
-      if (inw) print w
+      if (inw) print "w" w
     }'
 }
 
-check_segment() {
-  local words=() w wrap="" vopts
-  while IFS= read -r w; do words+=("$w"); done <<< "$(split_words "$1")"
-  [ ${#words[@]} -eq 1 ] && [ -z "${words[0]}" ] && return 0
-  # skip env assignments and wrappers (with the values of their options)
+check_segment() { # the words of one simple command
+  local words=("$@") w wrap="" vopts
+  [ $# -eq 1 ] && [ -z "$1" ] && return 0
+  # skip shell keywords, env assignments and wrappers (with the values of their options)
   while [ ${#words[@]} -gt 0 ]; do
     w="${words[0]}"
     case "$w" in
+      if|then|elif|else|while|until|do|!|"{") words=("${words[@]:1}") ;;
       sudo|doas|command|exec|nohup|time|env|xargs|stdbuf|timeout|nice|ionice|builtin)
         wrap="$w"; words=("${words[@]:1}")
         if [ "$wrap" = "timeout" ]; then # options, then a duration
@@ -434,7 +475,7 @@ check_segment() {
   esac
   local prog="${words[0]##*/}"
   if [ -n "$POWERSHELL" ]; then
-    prog="$(powershell_prog "$prog")"
+    powershell_prog "$prog"; prog="$PS_PROG"
     [ "$prog" = "rm" ] && { check_rm "${words[@]:1}"; return; }
   fi
   SEG_PROG="$prog"
@@ -461,7 +502,8 @@ check_segment() {
 
 check_command "$cmd"
 if [ -n "$POWERSHELL" ]; then # the .NET form of a download, whose parts the split separates
-  case "$(lower "$cmd")" in *iex*downloadstring*|*invoke-expression*downloadstring*|*downloadstring*iex*|*downloadstring*invoke-expression*)
+  to_lower "$cmd"
+  case "$LOWERED" in *iex*downloadstring*|*invoke-expression*downloadstring*|*downloadstring*iex*|*downloadstring*invoke-expression*)
     ask_reason="O2 guard: this runs a downloaded script without reading it. Download it to a file and read it first, or confirm." ;;
   esac
 fi
