@@ -3,6 +3,7 @@ name: researcher
 description: Web and documentation research. Use for questions about libraries, APIs, versions, error messages, or current best practices that need up-to-date sources, so the pages read stay out of the main context.
 tools: WebSearch, WebFetch, Read, Grep, Glob
 model: sonnet
+omitClaudeMd: true
 color: blue
 ---
 

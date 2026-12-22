@@ -14,6 +14,7 @@ settings/                  # modèle de settings utilisateur + statusline (mode 
 tests/                     # tests ; tests/all.sh lance tout (CI et local)
 tools/                     # outils de maintenance (collecte des retours sur O2)
 bench/                     # benchmark O2 contre Claude par défaut (docs/benchmark.md)
+evals/                     # une demande type par skill automatique (docs/evals.md)
 CHANGELOG.md               # nouveautés de chaque version taguée
 .github/workflows/ci.yml   # CI : syntaxe, shellcheck, JSON, frontmatter, tests, version
 .github/                   # CONTRIBUTING, SECURITY, code de conduite, modèles d'issue et de PR, dependabot
@@ -36,7 +37,10 @@ pour le faire en local :
   cas de test pour tout nouveau motif de garde-fou, dangereux et légitime.
 - Un skill ou un agent ajouté, renommé ou retiré : mets à jour les listes du CLAUDE.md, de
   `self-check` (étape 2), du README (schéma, compte, catalogue) et de `plugin.json` pour les
-  agents. `tests/consistency.sh` dit lesquelles ne correspondent pas.
+  agents. Un skill automatique a aussi son cas dans `evals/`. `tests/consistency.sh` dit lesquelles
+  ne correspondent pas.
+- Une `description` de skill modifiée : relance son cas, `claude plugin eval . --case <skill>
+  --ablation none --no-publish` (voir [evals.md](evals.md) ; demande une connexion Claude).
 - `claude plugin validate .` passe. L'avertissement `ICON_MISSING` est attendu : il ne compte
   que pour une publication dans l'annuaire des plugins.
 - Si O2 est aussi installé en mode C sur ta machine, les garde-fous tournent deux fois quand tu

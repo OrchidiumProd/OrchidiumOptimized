@@ -3,6 +3,7 @@ name: reviewer
 description: Independent code review of a diff against its spec or plan, focused on correctness. Use after implementing a non-trivial change, before finishing a branch or opening a PR.
 tools: Read, Grep, Glob, Bash
 model: inherit
+effort: high
 color: red
 ---
 

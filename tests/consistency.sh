@@ -61,6 +61,11 @@ same "prove-done links the o2-feedback issue form" "yes" "$(grep -q 'template=o2
 same "issue form has the o2-feedback label and a feedback field" "yes" "$(grep -q '^labels: \[o2-feedback\]' "$form" && grep -q 'id: feedback' "$form" && grep -q 'feedback=' .claude/skills/prove-done/SKILL.md && echo yes)"
 same "collect-feedback.sh looks for that label" "yes" "$(grep -q '"o2-feedback"' tools/collect-feedback.sh && echo yes)"
 
+# 9. Trigger evals (docs/evals.md): one case per skill Claude can start by itself
+auto="$(for d in .claude/skills/*/; do grep -q '^disable-model-invocation: true' "$d/SKILL.md" || basename "$d"; done | sorted)"
+same "evals/ has a trigger case for each auto skill" "$auto" "$(grep -l 'tags: \[trigger\]' evals/*/prompt.md | cut -d/ -f2 | sorted)"
+same "each trigger case checks for its own skill" "$auto" "$(for f in evals/*/graders/skill-fired.md; do sed -n 's/^input_match:.*?\([a-z0-9-]*\)"'"'"'$/\1/p' "$f"; done | sorted)"
+
 # Version: the cloud setup line clones the tag of the current version, which has a CHANGELOG entry.
 version="$(jq -r .version .claude-plugin/plugin.json)"
 for f in README.md install.sh; do

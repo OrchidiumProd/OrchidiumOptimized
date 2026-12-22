@@ -2,6 +2,7 @@
 name: write-plan
 description: Turn an agreed goal or spec into a written, step-by-step implementation plan saved to a file. Use before any multi-step or multi-file change, or when the user asks for a plan.
 argument-hint: "[spec file or goal]"
+effort: high
 ---
 
 # Write a plan

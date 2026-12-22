@@ -1,6 +1,7 @@
 ---
 name: root-cause
 description: Systematic debugging to find the root cause of a bug, failing test, crash or unexpected behavior instead of guessing. Use when a fix attempt failed, or the cause is not obvious.
+effort: high
 ---
 
 # Root-cause debugging
