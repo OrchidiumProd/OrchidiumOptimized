@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# O2 PreToolUse hook (Bash): denies catastrophic commands, asks before destructive ones,
+# O2 PreToolUse hook (Bash|PowerShell): denies catastrophic commands, asks before destructive ones,
 # and blocks reading secret files through the shell.
 # Commands are split into simple commands (see split_command) and each is checked on its own.
 # Quotes and backslashes are then stripped, which errs on the side of blocking.
@@ -8,6 +8,11 @@ set -u
 input="$(cat)"
 cmd="$(json_field "$input" command)"
 [ -z "$cmd" ] && exit 0
+# PowerShell tool (Windows): \ separates folders and ` escapes, so make paths look like bash's.
+POWERSHELL=""
+if [[ "$input" =~ \"tool_name\"[[:space:]]*:[[:space:]]*\"PowerShell\" ]]; then
+  POWERSHELL=1; cmd="${cmd//\\//}"; cmd="${cmd//\`/}"
+fi
 
 # Normalized targets (see norm_target) that a recursive delete must never hit.
 DANGER_TARGETS=" / ~ . .. * /bin /boot /dev /etc /home /lib /opt /root /sbin /usr /var /Users /System /Applications "
@@ -17,6 +22,9 @@ SECRET_SAFE=" ls stat test [ touch rm chmod chown mkdir mv echo printf file wc f
 CWD="$(pwd -P 2>/dev/null || pwd)"
 
 ask_reason=""
+# Set by check_segment for check_command: the program it found, whether that program runs the
+# script it gets on stdin, and whether it runs the text of the substitution that follows.
+SEG_PROG=""; SEG_RUNS_STDIN=""; SEG_RUNS_NEXT=""
 
 # norm_target <path>: canonical form for comparison with DANGER_TARGETS.
 norm_target() {
@@ -33,7 +41,17 @@ norm_target() {
   printf '%s' "$a"
 }
 
-is_danger() { case "$DANGER_TARGETS" in *" $1 "*) return 0 ;; esac; return 1; }
+is_danger() {
+  case "$DANGER_TARGETS" in *" $1 "*) return 0 ;; esac
+  [ -z "$POWERSHELL" ] && return 1
+  case "$(lower "$1")" in
+    [a-z]:|[a-z]:/windows|[a-z]:/users|[a-z]:/program*files*|\$env:userprofile|\$env:homepath|\$env:systemroot|\$env:systemdrive|\$home) return 0 ;;
+    [a-z]:/users/*/*) return 1 ;;
+    [a-z]:/users/*) return 0 ;;
+  esac
+  return 1
+}
+lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 
 check_rm() { # args after rm
   local recursive="" a n
@@ -85,6 +103,7 @@ check_git() { # args after git
   done
   local rest=("${args[@]:$i}") a current
   case "$sub" in
+    add|stage) check_git_add ${rest[@]+"${rest[@]}"} ;;
     push)
       local force="" lease="" protected="" delete_protected="" deleting="" positional=0
       current="$(git rev-parse --abbrev-ref HEAD 2>/dev/null)"
@@ -119,6 +138,87 @@ check_git() { # args after git
         if { [ -n "$saw_dd" ] || [ "$sub" = "checkout" ]; } && [ "$a" = "." ]; then ask_reason="O2 guard: this discards all uncommitted changes. Confirm it is intended."; fi
       done
       [ "$sub" = "restore" ] && [ "${rest[*]:-}" = "." ] && ask_reason="O2 guard: this discards all uncommitted changes. Confirm it is intended." ;;
+  esac
+}
+
+# check_git_add <args>: asks when a secret file would be staged, named directly or found by git
+# among the untracked files that `git add .`, -A or a folder would take.
+check_git_add() {
+  local a f all="" standard="--exclude-standard" paths=()
+  for a in "$@"; do
+    case "$a" in
+      -n|--dry-run|-u|--update) return 0 ;;
+      -A|--all) all=1 ;;
+      --force) standard="" ;;
+      --*) ;;
+      -*) [[ "$a" == *f* ]] && standard=""; [[ "$a" == *A* ]] && all=1 ;;
+      *) paths+=("$a"); is_secret_path "$a" && { ask_add "$a"; return 0; } ;;
+    esac
+  done
+  [ ${#paths[@]} -eq 0 ] && [ -z "$all" ] && return 0
+  while IFS= read -r f; do
+    [ -n "$f" ] && is_secret_path "$f" && { ask_add "$f"; return 0; }
+  done <<< "$(git ls-files --others ${standard:+"$standard"} -- ${paths[@]+"${paths[@]}"} 2>/dev/null \
+    | grep -iE '(^|/)(\.env[^/]*|\.netrc|\.pgpass|\.npmrc|\.pypirc|\.git-credentials|\.?credentials[^/]*|id_[a-z0-9]+|[^/]*service[-_]account[^/]*|[^/]*\.(pem|key|p12|pfx|keystore|jks|tfvars|tfvars\.json))$' | head -50)"
+}
+ask_add() { ask_reason="O2 guard: this stages ${1##*/}, which looks like a secret file. Add it to .gitignore, or confirm it holds no secret."; }
+
+# check_destructive <prog> <args>: asks before well-known commands that delete remote or
+# system data for good.
+check_destructive() {
+  local prog="$1" a prev="" what=""
+  shift
+  case "$prog" in
+    gh)
+      case "${1:-} ${2:-}" in "repo delete"|"release delete"|"secret delete"|"variable delete") what="gh $1 $2" ;; esac
+      if [ "${1:-}" = "api" ]; then
+        for a in "$@"; do
+          case "$a" in -XDELETE|--method=DELETE) what="gh api DELETE" ;; DELETE) case "$prev" in -X|--method) what="gh api DELETE" ;; esac ;; esac
+          prev="$a"
+        done
+      fi ;;
+    mkfs|mkfs.*|wipefs|dropdb) what="$prog" ;;
+    dd) for a in "$@"; do case "$a" in of=/dev/null|of=/dev/std*) ;; of=/dev/*) what="dd to a device" ;; esac; done ;;
+    kubectl)
+      case " $* " in *" --dry-run"*) ;; *" delete "*) what="kubectl delete" ;; esac ;;
+    terraform|tofu)
+      case " $* " in *" plan "*) ;; *" destroy "*|*" -destroy "*) what="$prog destroy" ;; esac ;;
+    docker|podman)
+      case "${1:-} ${2:-}" in "volume rm"|"volume prune"|"system prune") what="$prog $1 $2" ;; esac ;;
+  esac
+  [ -n "$what" ] && ask_reason="O2 guard: $what deletes data that can't be recovered. Confirm it is intended."
+  return 0
+}
+
+# note_runs <prog> <args>: sets SEG_RUNS_STDIN and SEG_RUNS_NEXT (see their definition).
+note_runs() {
+  local prog="$1" a last="" script="" inline="" stdin=""
+  shift
+  for a in "$@"; do
+    [ -n "$a" ] && last="$a"
+    case "$a" in -) stdin=1 ;; --*|"<"*|"") ;; -*) [[ "$a" =~ ^-[a-z]*[cme]$ ]] && inline=1; [[ "$a" =~ ^-[a-z]*s$ ]] && stdin=1 ;; *) script=1 ;; esac
+  done
+  case "$prog" in
+    bash|sh|zsh|dash|ksh)
+      if [ -n "$stdin" ] || { [ -z "$script" ] && [[ ! "$last" =~ ^-[a-z]*c$ ]]; }; then SEG_RUNS_STDIN=1; fi
+      if [ "$last" = "<" ] || [[ "$last" =~ ^-[a-z]*c$ ]]; then SEG_RUNS_NEXT=1; fi ;;
+    python|python[23]*|node|perl|ruby)
+      if [ -n "$stdin" ] || { [ -z "$script" ] && [ -z "$inline" ]; }; then SEG_RUNS_STDIN=1; fi ;;
+    eval|source|.|iex|invoke-expression) SEG_RUNS_NEXT=1; case "$prog" in iex|invoke-expression) SEG_RUNS_STDIN=1 ;; esac ;;
+  esac
+}
+is_download() { case "$1" in curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod) return 0 ;; esac; return 1; }
+
+# powershell_prog <name>: the bash name of a PowerShell command, so the same checks apply.
+powershell_prog() {
+  local p; p="$(lower "$1")"; p="${p%.exe}"
+  case "$p" in
+    remove-item|ri|rm|rd|rmdir|del|erase) echo rm ;;
+    copy-item|copy|cpi) echo cp ;;
+    move-item|move|mi) echo mv ;;
+    set-content|add-content|out-file|new-item|ni|test-path|get-childitem|gci|dir) echo touch ;; # names a file, prints none
+    format-volume|clear-disk) echo mkfs ;;
+    *) echo "$p" ;;
   esac
 }
 
@@ -223,6 +323,7 @@ check_secret_args() { # prog, args: deny if a secret file is read, copied, sourc
 # split_command: one segment per line. Splits on ; & | ( ) and backticks outside quotes, on
 # standalone { and } (command groups, not brace expansion), and on $( ) and backticks inside
 # double quotes. Text inside single quotes is never split. ${VAR} becomes $VAR first.
+# A segment that reads the previous one through a pipe starts with \002, one opened by ( with \003.
 split_command() {
   printf '%s' "$1" | sed -E 's/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/$\1/g' | awk '
     BEGIN { RS = "\001" }
@@ -234,14 +335,16 @@ split_command() {
         if (c == "\\") { out = out c nx; i++; continue }
         if (dq) {
           if (c == "\"") { dq = 0; out = out c; continue }
-          if (c == "$" && nx == "(") { out = out "\n"; i++; sub_depth++; continue }
+          if (c == "$" && nx == "(") { out = out "\n\003"; i++; sub_depth++; continue }
           if (c == ")" && sub_depth > 0) { out = out "\n"; sub_depth--; continue }
           if (c == "`") { out = out "\n"; continue }
           out = out c; continue
         }
         if (c == "\047") { sq = 1; out = out c; continue }
         if (c == "\"") { dq = 1; out = out c; continue }
-        if (c == ";" || c == "&" || c == "|" || c == "(" || c == ")" || c == "`" || c == "\n") { out = out "\n"; continue }
+        if (c == "|" && nx != "|" && p != "|" && p != ">") { out = out "\n\002"; if (nx == "&") i++; continue }
+        if (c == "(") { out = out "\n\003"; continue }
+        if (c == ";" || c == "&" || c == "|" || c == ")" || c == "`" || c == "\n") { out = out "\n"; continue }
         if ((c == "{" || c == "}") && (p ~ /[ \t;]/) && (nx ~ /[ \t;]/)) { out = out "\n"; continue }
         out = out c
       }
@@ -250,10 +353,22 @@ split_command() {
 }
 
 check_command() {
-  local segment
+  local segment link prev_runs="" download="" outer="$SEG_PROG"
   while IFS= read -r segment; do
-    [ -n "${segment// /}" ] && check_segment "$segment"
+    link=""
+    case "$segment" in $'\002'*) link=pipe ;; $'\003'*) link=sub ;; esac
+    [ -n "$link" ] && segment="${segment:1}"
+    [ "$link" = "pipe" ] || download=""
+    [ -n "${segment// /}" ] || continue
+    SEG_PROG=""; SEG_RUNS_STDIN=""; SEG_RUNS_NEXT=""
+    check_segment "$segment"
+    if { [ -n "$download" ] && [ -n "$SEG_RUNS_STDIN" ]; } || { [ "$link" = "sub" ] && [ -n "$prev_runs" ] && is_download "$SEG_PROG"; }; then
+      ask_reason="O2 guard: this runs a downloaded script without reading it. Download it to a file and read it first, or confirm."
+    fi
+    is_download "$SEG_PROG" && download=1
+    prev_runs="$SEG_RUNS_NEXT"
   done <<< "$(split_command "$1")"
+  SEG_PROG="$outer"; SEG_RUNS_STDIN=""; SEG_RUNS_NEXT=""
 }
 
 # split_words: the words of one simple command, one per line, with quotes and backslashes
@@ -318,6 +433,12 @@ check_segment() {
     "<"*) check_secret_args cat "${words[0]#<}" "${words[@]:1}"; return ;;
   esac
   local prog="${words[0]##*/}"
+  if [ -n "$POWERSHELL" ]; then
+    prog="$(powershell_prog "$prog")"
+    [ "$prog" = "rm" ] && { check_rm "${words[@]:1}"; return; }
+  fi
+  SEG_PROG="$prog"
+  check_destructive "$prog" "${words[@]:1}"
   case "$prog" in
     grep|egrep|fgrep|rg) check_recursive_grep "$prog" "${words[@]:1}" ;;
     bash|sh|zsh|dash|ksh)
@@ -325,18 +446,25 @@ check_segment() {
       for ((i=1; i<${#words[@]}; i++)); do
         if [[ "${words[$i]}" =~ ^-[a-zA-Z]*c[a-zA-Z]*$ ]]; then
           i=$((i+1)); [ "${words[$i]:-}" = "--" ] && i=$((i+1))
-          [ $i -lt ${#words[@]} ] && check_command "${words[$i]}"; return
+          [ $i -lt ${#words[@]} ] && check_command "${words[$i]}"
+          note_runs "$prog" "${words[@]:1}"; return
         fi
       done ;;
-    eval) check_command "${words[*]:1}"; return ;;
+    eval) check_command "${words[*]:1}"; note_runs eval; return ;;
     rm) check_rm "${words[@]:1}" ;;
     find) check_find "${words[@]:1}" ;;
     git) check_git "${words[@]:1}" ;;
   esac
   check_secret_args "$prog" "${words[@]:1}"
+  note_runs "$prog" "${words[@]:1}"
 }
 
 check_command "$cmd"
+if [ -n "$POWERSHELL" ]; then # the .NET form of a download, whose parts the split separates
+  case "$(lower "$cmd")" in *iex*downloadstring*|*invoke-expression*downloadstring*|*downloadstring*iex*|*downloadstring*invoke-expression*)
+    ask_reason="O2 guard: this runs a downloaded script without reading it. Download it to a file and read it first, or confirm." ;;
+  esac
+fi
 
 [ -n "$ask_reason" ] && decide ask "$ask_reason"
 exit 0

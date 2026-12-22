@@ -3,6 +3,8 @@ name: scout
 description: Fast, cheap read-only code search. Use to locate where something is defined, used or configured across a codebase and get back a compact map of file:line references instead of reading many files yourself.
 tools: Read, Grep, Glob
 model: haiku
+effort: low
+omitClaudeMd: true
 color: cyan
 ---
 

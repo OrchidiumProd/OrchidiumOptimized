@@ -3,6 +3,24 @@
 Les versions d'O2. Chaque version publiée a un tag `vX.Y.Z` sur `main`, que le script de setup
 cloud clone (voir le README, mode C).
 
+## [1.7.0] - 2026-12-22
+
+- `guard-bash` demande confirmation dans trois nouveaux cas :
+  - suppressions définitives : `gh repo delete` (et release, secret, `gh api -X DELETE`),
+    `kubectl delete`, `terraform destroy`, `docker volume rm`, `docker system prune`, `dropdb`,
+    `mkfs`, `dd` vers un disque ;
+  - script téléchargé exécuté sans être lu : `curl … | sh`, `bash <(curl …)`, `irm … | iex` ;
+  - fichier secret ajouté à git, nommé ou pris par `git add -A`.
+- `guard-bash` surveille aussi l'outil PowerShell (Windows) : `Remove-Item -Recurse C:\`,
+  `Get-Content .env`…
+- Effort réglé pour les modèles 5.6, qui démarrent en `medium` : `high` pour `reviewer`,
+  `root-cause` et `write-plan`, `low` pour `scout`.
+- `scout` et `researcher` démarrent sans les CLAUDE.md (`omitClaudeMd`, Claude Code v2.1.271) :
+  moins de tokens à chaque lancement.
+- `evals/` : une demande type par skill automatique et deux demandes banales, à jouer avec
+  `claude plugin eval` pour vérifier que les skills se déclenchent au bon moment. Voir
+  `docs/evals.md`.
+
 ## [1.6.0] - 2026-12-21
 
 - `session-context` : quand la session démarre dans un dossier qui n'est pas un repo (cas d'un

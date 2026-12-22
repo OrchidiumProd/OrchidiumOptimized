@@ -41,7 +41,10 @@ Valeurs : `on`, `name-only`, `user-invocable-only` (seulement via `/nom`), `off`
 ## Changer le modèle d'un agent
 
 Copie l'agent dans `.claude/agents/` du projet et modifie `model:` (`haiku`, `sonnet`, `opus`,
-`inherit`). Exemple : un `reviewer` sur `opus` pour un projet critique.
+`inherit`) ou `effort:` (`low` à `max`). Exemple : un `reviewer` sur `opus` pour un projet critique.
+
+Si ta session tourne en `xhigh` ou `max`, le `high` fixé par O2 dans `reviewer`, `root-cause` et
+`write-plan` est plus bas : monte-le ou retire la ligne dans ta copie.
 
 ## Ajouter un skill à O2
 
