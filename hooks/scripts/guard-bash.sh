@@ -162,18 +162,25 @@ check_git() { # args after git
     reset) for a in ${rest[@]+"${rest[@]}"}; do [ "$a" = "--hard" ] && ask_reason="O2 guard: git reset --hard discards uncommitted work. Confirm it is intended."; done ;;
     clean) for a in ${rest[@]+"${rest[@]}"}; do [[ "$a" =~ ^(--force$|-[a-zA-Z]*f) ]] && ask_reason="O2 guard: git clean -f deletes untracked files. Confirm it is intended."; done ;;
     stash) case "${rest[0]:-}" in drop|clear) ask_reason="O2 guard: git stash ${rest[0]} deletes stashed work for good. Confirm it is intended." ;; esac ;;
-    branch) for a in ${rest[@]+"${rest[@]}"}; do [ "$a" = "-D" ] && ask_reason="O2 guard: git branch -D deletes a branch even if unmerged. Confirm it is intended."; done ;;
+    branch)
+      local del="" forced=""
+      for a in ${rest[@]+"${rest[@]}"}; do
+        case "$a" in --delete) del=1 ;; --force) forced=1 ;; --*) ;; -*D*) del=1; forced=1 ;; -*) [[ "$a" == *d* ]] && del=1; [[ "$a" == *f* ]] && forced=1 ;; esac
+      done
+      [ -n "$del" ] && [ -n "$forced" ] && ask_reason="O2 guard: git branch -D deletes a branch even if unmerged. Confirm it is intended." ;;
     checkout|restore|switch)
-      local saw_dd=""
+      local saw_dd="" dot="" staged="" worktree=""
       for a in ${rest[@]+"${rest[@]}"}; do
         [ "$a" = "--" ] && { saw_dd=1; continue; }
         # -f, alone or in a group, but not in a branch name glued to -b or -c
         if [ "$sub" != "restore" ] && [ -z "$saw_dd" ] && [[ "$a" =~ ^(--force|--discard-changes|-[^-bBcC]*f.*)$ ]]; then
           ask_reason="O2 guard: git $sub $a discards uncommitted changes. Confirm it is intended."
         fi
-        if { [ -n "$saw_dd" ] || [ "$sub" = "checkout" ]; } && [ "$a" = "." ]; then ask_reason="O2 guard: this discards all uncommitted changes. Confirm it is intended."; fi
+        case "$a" in .) dot=1 ;; --staged) staged=1 ;; --worktree) worktree=1 ;; --*) ;; -*) [[ "$a" == *S* ]] && staged=1; [[ "$a" == *W* ]] && worktree=1 ;; esac
       done
-      [ "$sub" = "restore" ] && [ "${rest[*]:-}" = "." ] && ask_reason="O2 guard: this discards all uncommitted changes. Confirm it is intended." ;;
+      # restore --staged alone only unstages
+      [ "$sub" = "restore" ] && [ -n "$staged" ] && [ -z "$worktree" ] && dot=""
+      [ -n "$dot" ] && [ "$sub" != "switch" ] && ask_reason="O2 guard: this discards all uncommitted changes. Confirm it is intended." ;;
   esac
 }
 
@@ -319,7 +326,7 @@ check_secret_args() { # prog, args: deny if a secret file is read, copied, sourc
       case "$w" in -[iFoPJS]) skip_next=1; prev="$w"; continue ;; -[iF]?*) prev="$w"; continue ;; esac ;;
     esac
     case "$w" in
-      *" "*|*"	"*) # quoted text: a command string after -c/--run/-S or for watch, else a message or pattern
+      *" "*|*"	"*|*$'\004'*) # quoted text: a command string after -c/--run/-S or for watch, else a message or pattern
         skip_pattern=""
         if [ "$prog" = "watch" ] || [[ "$prev" =~ ^(-[a-zA-Z]*c|-S|--split-string|--run|--command)$ ]]; then
           check_command "$w"
@@ -355,34 +362,80 @@ check_secret_args() { # prog, args: deny if a secret file is read, copied, sourc
   done
 }
 
-# split_command: one segment per line. Splits on ; & | ( ) and backticks outside quotes, on
-# standalone { and } (command groups, not brace expansion), and on $( ) and backticks inside
-# double quotes. Text inside single quotes is never split. ${VAR} becomes $VAR first.
-# A segment that reads the previous one through a pipe starts with \002, one opened by ( with \003.
+# split_command: one segment per line. Splits on ; & | ( ), newlines and backticks outside quotes,
+# on standalone { and } (command groups, not brace expansion), and inside $( ) and backticks even
+# in double quotes. ${VAR} becomes $VAR first. A segment that reads the previous one through a pipe
+# starts with \002, one opened by ( with \003. A newline inside quotes becomes \004.
+# Text that does not run is left out: comments, and heredoc bodies except their $( ) and backticks.
+# A body is split as commands when the command also names a shell (bash <<EOF, bash script.sh).
+# If a quote or heredoc is still open at the end, the text was misread: every line is then split.
+# st is the stack of what is open: N top level, P parenthesis, B backtick, S D A quotes ('' "" $\047),
+# H heredoc body.
 split_command() {
-  printf '%s' "$1" | sed -E 's/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/$\1/g' | awk '
-    { # line by line, sq, dq and sub_depth carry over: indexing the whole command is slow in some awks
-      n = length($0); out = ""; joined = 0
+  printf '%s\n' "$1" | sed -E 's/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/$\1/g' | awk -v loose="$POWERSHELL" '
+    function heredoc(rest,   d) { # queues the heredoc that starts rest; returns the length of <<EOF
+      if (!match(rest, /^<<-?[ \t]*(\\?[A-Za-z_][A-Za-z0-9_.-]*|\047[^\047]+\047|"[^"]+")/)) return 0
+      d = substr(rest, 1, RLENGTH); tabs[++last] = (d ~ /^<<-/); sub(/^<<-?[ \t]*/, "", d)
+      raw[last] = (d ~ /^[\\\047"]/); gsub(/[\\\047"]/, "", d); delim[last] = d
+      return RLENGTH
+    }
+    function in_backtick(   k) { for (k = t; k > 0; k--) if (st[k] == "B") return k; return 0 }
+    function split_line(line,   n, i, c, p, nx, s, k, out, was_joined) {
+      if (st[t] == "H") {
+        s = line; if (tabs[cur]) sub(/^\t+/, "", s)
+        if (s == delim[cur]) { if (cur < last) cur++; else t--; return "" }
+        bodies[++nbodies] = line
+        if (raw[cur]) return ""
+      } else if (line ~ /(^|[^A-Za-z0-9_.-])(bash|sh|zsh|dash|ksh|source|eval|ssh|su|sudo)([^A-Za-z0-9_-]|$)|(^|[;&|(])[ \t]*\.[ \t]|(^|[ \t;&|(])\.\//) shell = 1
+      n = length(line); out = ""; was_joined = joined; joined = 0
       for (i = 1; i <= n; i++) {
-        c = substr($0, i, 1); p = (i > 1) ? substr($0, i - 1, 1) : " "; nx = (i < n) ? substr($0, i + 1, 1) : " "
-        if (sq) { if (c == "\047") sq = 0; out = out c; continue }
-        if (c == "\\") { if (i == n) joined = 1; else out = out c nx; i++; continue } # \ at the end joins lines
-        if (dq) {
-          if (c == "\"") { dq = 0; out = out c; continue }
-          if (c == "$" && nx == "(") { out = out "\n\003"; i++; sub_depth++; continue }
-          if (c == ")" && sub_depth > 0) { out = out "\n"; sub_depth--; continue }
-          if (c == "`") { out = out "\n"; continue }
+        c = substr(line, i, 1); p = (i > 1) ? substr(line, i - 1, 1) : " "; nx = (i < n) ? substr(line, i + 1, 1) : " "
+        s = st[t]
+        if (s == "S") { if (c == "\047") t--; out = out c; continue }
+        if (c == "\\") { if (i == n && s != "A") joined = 1; else if (s != "H") out = out c nx; i++; continue } # \ at the end joins lines
+        if (s == "A") { if (c == "\047") t--; out = out c; continue }
+        if (c == "`") { k = in_backtick(); has_sub[t] = 1; if (k) t = k - 1; else st[++t] = "B"; out = out "\n"; continue }
+        if (s == "D" || s == "H") {
+          if (c == "$" && nx == "(") { has_sub[t] = 1; st[++t] = "P"; out = out "\n\003"; i++; continue }
+          if (s == "H") continue
+          if (c == "\"") t--
           out = out c; continue
         }
-        if (c == "\047") { sq = 1; out = out c; continue }
-        if (c == "\"") { dq = 1; out = out c; continue }
+        if (c == "\047") { st[++t] = (p == "$") ? "A" : "S"; out = out c; continue }
+        if (c == "\"") { st[++t] = "D"; has_sub[t] = 0; out = out c; continue }
+        if (!loose && c == "#" && (i == 1 ? !was_joined : p ~ /[ \t;&|(]/)) break
+        if (!loose && c == "<" && nx == "<") {
+          if (substr(line, i + 2, 1) == "<") k = 3; else k = heredoc(substr(line, i))
+          if (k) { out = out substr(line, i, k); i += k - 1; continue }
+        }
         if (c == "|" && nx != "|" && p != "|" && p != ">") { out = out "\n\002"; if (nx == "&") i++; continue }
-        if (c == "(") { out = out "\n\003"; continue }
-        if (c == ";" || c == "&" || c == "|" || c == ")" || c == "`") { out = out "\n"; continue }
+        if (c == "(") { st[++t] = "P"; out = out "\n\003"; continue }
+        if (c == ")") { if (s == "P") t--; out = out "\n"; continue }
+        if (c == ";" || c == "&" || c == "|") { out = out "\n"; continue }
         if ((c == "{" || c == "}") && (p ~ /[ \t;]/) && (nx ~ /[ \t;]/)) { out = out "\n"; continue }
         out = out c
       }
-      printf "%s%s", out, (joined ? "" : "\n")
+      if (joined) return out
+      s = st[t]
+      if (cur < last && s ~ /[NPB]/) { st[++t] = "H"; cur++ }
+      # after a substitution, the rest of a quoted text may be a command line (bash -c "cd $(x)..."): split it
+      return out ((!loose && (s ~ /[SA]/ || (s == "D" && !has_sub[t]))) ? "\004" : "\n")
+    }
+    function split_lines(lines, count,   k, n) {
+      t = 1; st[1] = "N"; cur = last = joined = 0
+      for (k = 1; k <= count; k++) result[k] = split_line(lines[k])
+      if (st[t] != "N" && !loose) { loose = 1; nbodies = 0; split_lines(lines, count); loose = 0; return }
+      for (k = 1; k <= count; k++) printf "%s", result[k]
+      print ""
+    }
+    { input[NR] = $0 }
+    END {
+      split_lines(input, NR)
+      while (shell && nbodies) { # a body can hold a heredoc of its own
+        count = nbodies; nbodies = 0
+        for (k = 1; k <= count; k++) input[k] = bodies[k]
+        split_lines(input, count)
+      }
     }'
 }
 
@@ -404,7 +457,7 @@ check_command() {
     link=""
     case "$line" in s$'\002') link=pipe ;; s$'\003') link=sub ;; esac
     [ "$link" = "pipe" ] || download=""
-  done <<< "$(split_command "$1" | split_words; echo s)"
+  done <<< "$(split_command "${1//$'\004'/$'\n'}" | split_words; echo s)"
   SEG_PROG="$outer"; SEG_RUNS_STDIN=""; SEG_RUNS_NEXT=""
 }
 
@@ -467,7 +520,7 @@ check_segment() { # the words of one simple command
   done
   [ ${#words[@]} -eq 0 ] && return 0
   # a whole command passed as one quoted word (env -S "cmd", or a quoted command line)
-  case "${words[0]}" in *" "*) check_command "${words[0]}"; return ;; esac
+  case "${words[0]}" in *" "*|*$'\004'*) check_command "${words[0]}"; return ;; esac
   # $(<file) and a bare "< file" print the file, like cat
   case "${words[0]}" in
     "<") check_secret_args cat "${words[@]:1}"; return ;;

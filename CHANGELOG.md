@@ -3,6 +3,18 @@
 Les versions d'O2. Chaque version publiée a un tag `vX.Y.Z` sur `main`, que le script de setup
 cloud clone (voir le README, mode C).
 
+## [1.7.2] - 2026-12-22
+
+- `guard-bash` ne prend plus pour des commandes les lignes d'un heredoc, d'un texte entre
+  guillemets sur plusieurs lignes ou d'un commentaire : écrire une doc ou un message de commit qui
+  contient `rm -rf /` ou `source .env` était bloqué. Ce qui s'exécute reste vérifié : heredoc quand
+  la commande lance aussi un shell (`bash <<EOF`, `cat <<EOF | sh`, script écrit puis lancé),
+  `$( … )` dans un heredoc ou entre guillemets, texte de `bash -c`.
+- `echo "$(true; rm -rf /)"` est maintenant bloqué : les `;`, `&&` et `|` d'une substitution entre
+  guillemets n'étaient pas vus.
+- Confirmation demandée pour `git restore --staged --worktree .`, `git restore --source=… .` et
+  `git branch --delete --force`.
+
 ## [1.7.1] - 2026-12-22
 
 Correctifs de `guard-bash` :
