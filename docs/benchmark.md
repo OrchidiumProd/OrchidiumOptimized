@@ -65,7 +65,7 @@ et passe avec la solution.
 - Même modèle, même version de Claude Code, même prompt, même copie de départ.
 - Dossier de configuration neuf à chaque run : ni ton `~/.claude` (CLAUDE.md, skills, plugins),
   ni le cache de session d'un run précédent. En `o2`, `install.sh` y installe O2 en mode C
-  (CLAUDE.md, règles, skills, agents, hooks, settings), depuis une copie sans `bench/` : les
+  (CLAUDE.md, skills, agents, hooks, settings), depuis une copie sans `bench/` : les
   tests cachés et les solutions ne sont pas lisibles par Claude.
 - Lancement non interactif (`claude -p`), sans serveur MCP (`--strict-mcp-config`), permissions
   contournées (`--dangerously-skip-permissions`) dans les deux conditions. Les règles `deny` et
@@ -76,8 +76,29 @@ et passe avec la solution.
 ## Limites
 
 - Quatre petites tâches en un seul tour : O2 vise aussi les longues sessions (compaction,
-  `handoff`, mémoire), que ce banc ne couvre pas. Le coût fixe d'O2 (environ 2 400 tokens de
+  `handoff`, mémoire), que ce banc ne couvre pas. Le coût fixe d'O2 (environ 1 400 tokens de
   contexte) pèse plus lourd sur une tâche courte que sur une vraie session.
 - Le résultat varie d'un run à l'autre : avec 3 répétitions, un écart de 10 % ne prouve rien.
 - Les tâches sont publiques dans ce repo : un modèle pourrait finir par les connaître. Pour un
   verdict sur ton usage réel, ajoute des tâches tirées de tes propres projets.
+
+## Résultats de référence (O2 v1.7, 29 décembre 2026)
+
+Sonnet, PC Windows, moyennes par run. Les 4 tâches longues ne sont pas encore dans ce repo.
+
+| | 4 petites tâches x 1 | 4 tâches longues x 3 |
+| --- | --- | --- |
+| Réussite, défaut / O2 | 3/4 / 3/4 | 12/12 / 12/12 |
+| Coût, défaut / O2 | 0,048 $ / 0,067 $ | 0,136 $ / 0,166 $ |
+| Durée, défaut / O2 | 11,2 s / 14,7 s | 44,0 s / 53,7 s |
+| Durée hors appels au modèle, défaut / O2 | 1,6 s / 3,2 s | 5,1 s / 11,7 s |
+
+D'où vient le surcoût des tâches longues (0,029 $ et 9,7 s par run) :
+
+- **Coût** : 65 % en écriture de cache, surtout les consignes et descriptions chargées au démarrage
+  (4 100 à 4 500 tokens de plus sur les petites tâches), 19 % en relecture de ce cache, 16 % en texte
+  produit.
+- **Durée** : 6,6 s sur 9,7 passent hors des appels au modèle. Les hooks sont la cause probable : ils
+  lancent plusieurs processus par appel d'outil, ce qui est lent sous Windows.
+
+La v1.8.0 vise ces deux postes. Son effet mesuré n'est pas encore connu.

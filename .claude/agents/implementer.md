@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: Implements one well-specified step of a plan (files, change and check are given). Use to run independent plan steps in parallel, or to offload a clearly scoped change.
+description: Implements one well-specified plan step (files, change and check given).
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
 color: green

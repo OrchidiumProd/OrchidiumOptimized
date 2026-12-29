@@ -1,8 +1,7 @@
 # Structure du repo et maintenance
 
 ```
-CLAUDE.md                  # méthode de travail, toujours chargée (garder < ~65 lignes)
-.claude/rules/             # 3 règles toujours chargées (garder < ~55 lignes au total)
+CLAUDE.md                  # méthode de travail, toujours chargée (2 200 caractères au plus)
 .claude/skills/<nom>/      # skills (SKILL.md + fichiers éventuels, ex. context-audit/template.md)
 .claude/agents/*.md        # sous-agents
 .claude/settings.json      # garde-fous actifs quand on travaille sur O2 lui-même
@@ -45,7 +44,8 @@ pour le faire en local :
   que pour une publication dans l'annuaire des plugins.
 - Si O2 est aussi installé en mode C sur ta machine, les garde-fous tournent deux fois quand tu
   ouvres ce repo (son `.claude/settings.json` et `~/.claude/settings.json`) : c'est sans danger.
-- Mesurer ce qui est toujours chargé : `wc -l CLAUDE.md .claude/rules/*.md`.
+- Mesurer ce qui est toujours chargé : `wc -c CLAUDE.md`. `tests/consistency.sh` impose un plafond au CLAUDE.md
+  et aux descriptions : pour y ajouter une ligne, retires-en une autre.
 - Incrémenter `version` dans `.claude-plugin/plugin.json` dès qu'un fichier du plugin change
   (la CI le vérifie), sinon les installations plugin ne se mettent pas à jour.
 

@@ -15,13 +15,13 @@ Merci de vouloir améliorer O2. En participant, tu acceptes le
 
 1. Crée une branche depuis `main`.
 2. Fais une modification ciblée : une PR = un sujet. Respecte les limites de taille de
-   [docs/maintenance.md](../docs/maintenance.md) (CLAUDE.md, règles).
+   [docs/maintenance.md](../docs/maintenance.md) (CLAUDE.md).
 3. Lance les tests en local :
    ```bash
    tests/all.sh
    ```
    Ajoute un cas de test pour tout nouveau motif de garde-fou, dangereux et légitime.
-4. Si un fichier du plugin change (`CLAUDE.md`, `.claude/rules`, `.claude/skills`,
+4. Si un fichier du plugin change (`CLAUDE.md`, `.claude/skills`,
    `.claude/agents`, `hooks`, `.claude-plugin`), incrémente `version` dans
    `.claude-plugin/plugin.json`. La CI le vérifie.
 5. Ne commite ni `HANDOFF.md`, ni secret, ni fichier de configuration locale.

@@ -34,6 +34,9 @@ Chaque run consomme ton abonnement ou ton crédit API ; `--max-cost-usd` fixe un
 - Une erreur `max_turns` ou `timeout` dans `NOTES` : le skill a pu se lancer, mais la session a été
   coupée. Regarde le rapport avant de conclure.
 
+Chaque run démarre dans un dossier vide : si la demande parle d'un code, elle doit le contenir. Sans
+ça, Claude cherche des fichiers absents au lieu de lancer le skill.
+
 Ces cas mesurent le déclenchement, pas la qualité du travail fait ensuite. Pour le coût et la
 réussite face à Claude Code par défaut, voir [benchmark.md](benchmark.md).
 

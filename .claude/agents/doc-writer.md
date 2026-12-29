@@ -1,6 +1,6 @@
 ---
 name: doc-writer
-description: Writes or updates documentation (README sections, changelog entries, docstrings, usage guides) from code and diffs. Use when docs need to follow a code change.
+description: Writes or updates documentation from code and diffs.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
 color: purple

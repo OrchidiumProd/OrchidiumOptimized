@@ -1,6 +1,6 @@
 ---
 name: pickup
-description: Resume work from a previous session. Use at the start of a session when the user says continue, resume, pick up, "where were we", or when HANDOFF.md exists.
+description: Resume earlier work. Use when the user says continue, resume or "where were we".
 ---
 
 # Pick up

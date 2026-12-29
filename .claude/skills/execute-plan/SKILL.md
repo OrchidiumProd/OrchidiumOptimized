@@ -19,7 +19,7 @@ Plan: $ARGUMENTS
    - Tick the step in the plan file (`- [x]`) and add a one-line note if something deviated.
 3. If a step turns out wrong, stop, update the plan with what you learned, and tell the user
    before improvising a different approach.
-4. At the end, run the plan's final verification, then use `prove-done`. For a non-trivial diff,
-   ask the `reviewer` agent to review it against the spec.
+4. At the end, run the plan's final verification and report as in `prove-done`, without running the
+   same checks twice. For a large or risky diff, suggest a review by the `reviewer` agent.
 
 The plan file is the source of truth for progress: after a compaction or `/clear`, re-read it and continue.

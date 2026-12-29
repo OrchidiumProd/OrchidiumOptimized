@@ -35,20 +35,16 @@ git -C "$proj" init -q -b feat && git -C "$proj" -c user.name=t -c user.email=t@
 out="$(echo '{}' | CLAUDE_PROJECT_DIR="$proj" "$S/session-context.sh" --guidelines)"; rc=$?
 ok "session-context --guidelines exits 0" '[ $rc -eq 0 ]'
 ok "--guidelines prints all of CLAUDE.md" 'printf "%s\n" "$out" | grep -qxF "$(head -1 "$ROOT/CLAUDE.md")" && printf "%s\n" "$out" | grep -qxF "$(tail -1 "$ROOT/CLAUDE.md")"'
-for rule in "$ROOT"/.claude/rules/*.md; do
-  ok "--guidelines prints rule ${rule##*/}" 'printf "%s\n" "$out" | grep -qxF "$(head -1 "$rule")" && printf "%s\n" "$out" | grep -qxF "$(tail -1 "$rule")"'
-done
-ok "--guidelines prints the guidelines before the session context" '[ "$(printf "%s\n" "$out" | head -1)" = "$(head -1 "$ROOT/CLAUDE.md")" ]'
-ok "session context shows the branch" 'printf "%s" "$out" | grep -q "Branch: feat"'
-ok "session context shows the last commit" 'printf "%s" "$out" | grep -q "first commit"'
+ok "in a repo, git state is left to Claude Code" '! printf "%s" "$out" | grep -q "Branch:\|first commit\|Session context"'
 out="$(echo '{}' | CLAUDE_PROJECT_DIR="$proj" "$S/session-context.sh")"
-ok "without --guidelines, no CLAUDE.md" '! printf "%s" "$out" | grep -qF "$(head -1 "$ROOT/CLAUDE.md")"'
-ok "no HANDOFF.md, no mention" '! printf "%s" "$out" | grep -q HANDOFF'
+ok "without --guidelines, HANDOFF.md or memory: prints nothing" '[ -z "$out" ]'
 printf '# State\n' > "$proj/HANDOFF.md"; printf -- '- [pnpm](pnpm.md): use pnpm\n' > "$proj/.claude/memory/MEMORY.md"
 out="$(echo '{}' | CLAUDE_PROJECT_DIR="$proj" "$S/session-context.sh")"
 ok "HANDOFF.md is signalled with pickup" 'printf "%s" "$out" | grep -q "HANDOFF.md exists.*pickup"'
 ok "memory index is printed" 'printf "%s" "$out" | grep -q "use pnpm"'
-ok "uncommitted files are counted" 'printf "%s" "$out" | grep -q "uncommitted files: 2"'
+mkdir -p "$proj/src"
+out="$(echo '{}' | CLAUDE_PROJECT_DIR="$proj/src" "$S/session-context.sh" 2>&1)"; rc=$?
+ok "in a folder of a repo: exits 0 and prints nothing" '[ $rc -eq 0 ] && [ -z "$out" ]'
 mkdir "$tmp/norepo"
 out="$(echo '{}' | CLAUDE_PROJECT_DIR="$tmp/norepo" "$S/session-context.sh" 2>&1)"; rc=$?
 ok "outside a git repo: exits 0 and prints nothing" '[ $rc -eq 0 ] && [ -z "$out" ]'
@@ -61,6 +57,7 @@ out="$(echo '{}' | CLAUDE_PROJECT_DIR="$parent" "$S/session-context.sh" 2>&1)"; 
 ok "parent of repos (Projects thread): exits 0" '[ $rc -eq 0 ]'
 ok "parent of repos: one section per repo" 'printf "%s" "$out" | grep -q "Repo app" && printf "%s" "$out" | grep -q "Repo lib" && ! printf "%s" "$out" | grep -q "Repo notes"'
 ok "parent of repos: each repo's branch" 'printf "%s" "$out" | grep -q "Branch: main-app" && printf "%s" "$out" | grep -q "Branch: main-lib"'
+ok "parent of repos: uncommitted files and last commit" 'printf "%s\n" "$out" | grep -A3 "Repo lib" | grep -q "uncommitted files: 1" && printf "%s" "$out" | grep -q "init app"'
 ok "parent of repos: HANDOFF.md signalled with its repo" 'printf "%s\n" "$out" | grep -A3 "Repo lib" | grep -q "HANDOFF.md exists" && ! printf "%s\n" "$out" | grep -A3 "Repo app" | grep -q HANDOFF'
 mkdir -p "$tmp/base-nojq"; for b in "$tmp"/base/*; do [ "${b##*/}" = jq ] || ln -sf "$(readlink "$b")" "$tmp/base-nojq/${b##*/}"; done
 out="$(echo '{}' | PATH="$tmp/base-nojq" CLAUDE_PROJECT_DIR="$tmp/norepo" "$S/session-context.sh" 2>&1)"

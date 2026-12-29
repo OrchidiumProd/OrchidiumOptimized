@@ -4,9 +4,9 @@
 set -u
 . "${BASH_SOURCE[0]%/*}/lib.sh"
 input="$(cat)"
-path="$(json_field "$input" file_path notebook_path path)"
-glob="$(json_field "$input" glob)"
-dir="$(json_field "$input" path)"
+json_field "$input" file_path notebook_path path; path="$FIELD"
+json_field "$input" glob; glob="$FIELD"
+json_field "$input" path; dir="$FIELD"
 [ -z "$path$glob" ] && exit 0
 if { [ -n "$path" ] && is_secret_path "$path"; } \
    || { [ -n "$dir" ] && is_secret_path "${dir%/}/x"; } \

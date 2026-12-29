@@ -7,7 +7,7 @@ argument-hint: "[base branch]"
 
 # Finish a branch
 
-1. Run `prove-done`. Stop here if any check fails.
+1. Run `prove-done`, unless it already ran and nothing changed since. Stop here if any check fails.
 2. `git status` and `git diff`: remove debug code, stray files and unrelated changes. Make sure
    no secrets or local config are staged.
 3. If `HANDOFF.md` describes this task, delete it now (`git rm HANDOFF.md` if it was committed,

@@ -15,7 +15,7 @@
 # (CLAUDE_CONFIG_DIR), so your own ~/.claude (CLAUDE.md, skills, plugins, login) is never used.
 # Sign in through the environment: ANTHROPIC_API_KEY, or CLAUDE_CODE_OAUTH_TOKEN from
 # `claude setup-token`. The "o2" condition installs O2 into that folder with install.sh (mode C:
-# CLAUDE.md, rules, skills, agents, hooks, settings).
+# CLAUDE.md, skills, agents, hooks, settings).
 # Results: <out>/runs.jsonl (one line per run), <out>/raw/ (claude's JSON output and stderr),
 # <out>/report.md (bench/report.sh). Needs claude, jq, git and python3.
 set -euo pipefail

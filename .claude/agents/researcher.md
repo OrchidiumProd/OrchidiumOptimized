@@ -1,6 +1,6 @@
 ---
 name: researcher
-description: Web and documentation research. Use for questions about libraries, APIs, versions, error messages, or current best practices that need up-to-date sources, so the pages read stay out of the main context.
+description: Web and documentation research; returns a sourced, dated answer.
 tools: WebSearch, WebFetch, Read, Grep, Glob
 model: sonnet
 omitClaudeMd: true
