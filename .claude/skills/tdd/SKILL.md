@@ -1,6 +1,6 @@
 ---
 name: tdd
-description: Test-driven development cycle (red, green, refactor). Use when implementing a feature or fixing a bug in code that has, or can have, automated tests.
+description: Test-first cycle: red, green, refactor. Use when the user asks to start with a test, or for TDD.
 ---
 
 # Test-driven development

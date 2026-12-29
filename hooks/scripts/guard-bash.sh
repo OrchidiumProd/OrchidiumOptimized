@@ -6,13 +6,31 @@
 set -u
 . "${BASH_SOURCE[0]%/*}/lib.sh"
 input="$(cat)"
-cmd="$(json_field "$input" command)"
+json_field "$input" command; cmd="$FIELD"
 [ -z "$cmd" ] && exit 0
 # PowerShell tool (Windows): \ separates folders and ` escapes, so make paths look like bash's.
 POWERSHELL=""
 if [[ "$input" =~ \"tool_name\"[[:space:]]*:[[:space:]]*\"PowerShell\" ]]; then
   POWERSHELL=1; cmd="${cmd//\\//}"; cmd="${cmd//\`/}"
 fi
+
+# may_matter <command>: false if no check below can object to the command, whatever its structure:
+# it holds none of the names they look for, even with its quotes and backslashes removed. Most
+# commands stop here, without starting a process. A check for a new name must add it here too.
+RISKY_NAMES='rm([^a-z0-9_]|$)|delete|destroy|prune|volume|mkfs|wipefs|dropdb|of=/dev|curl|wget|iwr|irm|invoke-|powershell|pwsh|cmd'
+RISKY_GIT='git.*(push|reset|clean|stash|branch|checkout|restore|switch|add|stage)'
+RISKY_GREP='(grep|rg).*(-[a-z0-9]*[ru]|--hidden)'
+SECRET_NAMES='\.env|\.pem|\.key|\.p12|\.pfx|\.keystore|\.jks|\.tfvars|id_(rsa|dsa|ecdsa|ed25519)|credentials|\.netrc|\.pgpass|\.npmrc|\.pypirc|service[-_]account|\.ssh|\.gnupg|\.kube|\.docker|\.config/gh'
+may_matter() {
+  local text="$1" rc=1 joined=$'\\\n'
+  [ ${#text} -gt $BASH_LIMIT ] && return 0
+  text="${text//"$joined"/}"; text="${text//[\"\'\\*]/}"
+  shopt -s nocasematch
+  [[ "$text" =~ $RISKY_NAMES || "$text" =~ $RISKY_GIT || "$text" =~ $RISKY_GREP || "$text" =~ $SECRET_NAMES ]] && rc=0
+  shopt -u nocasematch
+  return $rc
+}
+[ -z "$POWERSHELL" ] && ! may_matter "$cmd" && exit 0
 
 # Normalized targets (see norm_target) that a recursive delete must never hit.
 DANGER_TARGETS=" / ~ . .. * /bin /boot /dev /etc /home /lib /opt /root /sbin /usr /var /Users /System /Applications "
@@ -30,11 +48,11 @@ LISTED=()
 
 # norm_target <path>: canonical form for comparison with DANGER_TARGETS.
 norm_target() {
-  local a="$1" prev=""
+  local a="$1" prev="" slash=/ # a variable: bash 3.2 (macOS) keeps the \ of an escaped / in the result
   case "$a" in \$HOME|\$HOME/*) a="~${a#\$HOME}" ;; \$PWD|\$PWD/*) a=".${a#\$PWD}" ;; esac
   while [ "$a" != "$prev" ]; do
     prev="$a"
-    a="${a//\/\//\/}"; a="${a//\/.\//\/}"
+    a="${a//\/\//$slash}"; a="${a//\/.\//$slash}"
     case "$a" in */.) a="${a%/.}" ;; */\*) a="${a%/\*}" ;; ?*/) a="${a%/}" ;; esac
     [ -z "$a" ] && a="/"
   done

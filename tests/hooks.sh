@@ -509,6 +509,23 @@ bash_case deny  'cmd //c "rd /s /q C:\Users"'
 bash_case allow 'powershell -Command "Get-Date"'
 
 # --- fail closed without jq (PATH without jq)
+# ordinary calls are decided by bash alone: no jq, sed or awk process, slow to start on Windows
+bare="$(mktemp -d)"; for b in bash cat; do ln -s "$(command -v "$b")" "$bare/$b"; done
+alone() { # script, json -> allow if it exits 0 and silent with only bash and cat on PATH
+  local out rc; out="$(printf '%s' "$2" | PATH="$bare" "$S/$1" 2>&1)"; rc=$?
+  if [ "$rc" -eq 0 ] && [ -z "$out" ]; then echo allow; else echo "rc=$rc $out"; fi
+}
+for c in 'ls -la' 'python3 -m unittest -q 2>&1 | tail -20' 'git status --short && git diff' 'grep -n "a\\b" src/x.py' $'cd src\npytest -q'; do
+  check allow "$(alone guard-bash.sh "$(jq -nc --arg c "$c" '{tool_name:"Bash",permission_mode:"default",tool_input:{command:$c}}')")" "bash alone: $c"
+done
+check allow "$(alone guard-secrets.sh '{"tool_name":"Read","tool_input":{"file_path":"/p/a.py"}}')" "bash alone: Read"
+# names hidden by quotes, escapes, case or a line continuation still reach the full check
+bash_case deny  '"r"m -rf /'
+bash_case deny  $'r\\\nm -rf /'
+bash_case deny  "cat .e''nv"
+bash_case deny  'cat .ENV'
+bash_case ask   $'cd x\ngit re\\\nset --hard'
+bash_case allow $'printf "terminal format\\n"'
 nojq="$(mktemp -d)"; for b in bash cat grep sed tr printf basename head awk; do p="$(command -v "$b")" && ln -s "$p" "$nojq/$b"; done
 out="$(printf '{"tool_input":{"command":"rm -rf /"}}' | PATH="$nojq" "$S/guard-bash.sh" 2>/dev/null)"
 case "$out" in *deny*) pass=$((pass+1));; *) fail=$((fail+1)); echo "FAIL: guard-bash without jq should deny rm -rf /";; esac

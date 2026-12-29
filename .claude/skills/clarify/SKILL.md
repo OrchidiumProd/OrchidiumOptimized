@@ -1,6 +1,6 @@
 ---
 name: clarify
-description: Frame a fuzzy or underspecified request before building. Use when a task has unclear goals, scope, constraints or success criteria, or when the user says "I want something like...", "let's think about", or asks to brainstorm.
+description: Frame a vague or underspecified request before building. Use when goals or scope are unclear, or the user wants to discuss or brainstorm first.
 ---
 
 # Clarify

@@ -1,6 +1,6 @@
 ---
 name: test-runner
-description: Runs tests, builds, typechecks or linters and returns only a condensed report of failures. Use for any check whose output is long, so the main context only receives what failed and why.
+description: Runs tests, builds or linters with long output; returns only the failures.
 tools: Bash, Read, Grep, Glob
 model: haiku
 color: yellow

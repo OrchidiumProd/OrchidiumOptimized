@@ -34,7 +34,7 @@ Claude l'applique dans tous tes projets.
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 500}}}%%
 flowchart TB
-    A["<b>Toujours chargé</b> (~115 lignes)<br/>CLAUDE.md : comment travailler (priorités, vérif, git)<br/>.claude/rules/ : contexte et tokens · sous-agents · mémoire"]
+    A["<b>Toujours chargé</b> (~29 lignes)<br/>CLAUDE.md : comment travailler (périmètre, vérification,<br/>contexte, sous-agents, mémoire, sécurité)"]
     A --> S["<b>Skills</b> (à la demande)<br/>clarify, equip, write-plan, execute-plan,<br/>tdd, root-cause, prove-done,<br/>finish-branch, handoff, pickup,<br/>remember, self-check, context-audit,<br/>o2-review"]
     A --> G["<b>Sous-agents</b> (isolés)<br/>scout, researcher, test-runner,<br/>reviewer, implementer, doc-writer"]
     A --> H["<b>Hooks</b> (automatiques)<br/>contexte de session, guide de compaction,<br/>garde-fous bash et secrets,<br/>auto-format, notifications"]
@@ -43,9 +43,9 @@ flowchart TB
 L'idée directrice : **peu de choses toujours chargées, beaucoup de choses disponibles à la
 demande, et des garde-fous automatiques pour ce qui ne doit jamais être oublié.**
 
-Coût fixe mesuré : environ 1 700 tokens pour le CLAUDE.md et les règles, plus environ 700 tokens
-pour les descriptions des skills et agents (environ 4 caractères par token). Les hooks ne coûtent
-rien en contexte.
+Coût fixe mesuré : environ 750 tokens pour le CLAUDE.md, plus environ 615 tokens
+pour les descriptions des skills et agents (environ 2,7 caractères par token, d'après le benchmark).
+Les hooks ne coûtent rien en contexte, mais chacun ajoute un court délai.
 
 Pour mesurer ce que ça change en coût et en réussite face à Claude Code par défaut, sur des
 tâches réelles : `bench/run.sh` (voir [docs/benchmark.md](docs/benchmark.md)). Pour vérifier que
@@ -58,27 +58,26 @@ même temps, les skills apparaissent en double (`handoff` et `o2:handoff`).
 
 | Mode | Pour qui | Ce qui est actif |
 | --- | --- | --- |
-| A. Repo dans un Projet | Tes Projets sur claude.ai/code | CLAUDE.md, règles, skills, agents |
+| A. Repo dans un Projet | Tes Projets sur claude.ai/code | CLAUDE.md, skills, agents |
 | B. Plugin | Sessions locales, ou cloud hors Projet | Skills, agents, hooks + injection du CLAUDE.md |
 | C. Installation locale | Ton terminal | Tout, y compris statusline et settings |
 
 **Dans un thread de Projet, aucun hook ni aucune règle `deny` ne s'applique, quel que soit le
 mode** : c'est vérifié avec O2 v1.5.0 installé par le script de setup cloud. Là, seules les
-consignes (CLAUDE.md, règles, skills) protègent.
+consignes (CLAUDE.md, skills) protègent.
 
 ### Mode A : ajouter O2 à un Projet (zéro installation)
 
 1. Ouvre ton Projet sur claude.ai/code, puis **Project settings > Environment** (ou demande au
    coordinateur : « ajoute OrchidiumProd/OrchidiumOptimized au projet »).
 2. Ajoute le repo `OrchidiumProd/OrchidiumOptimized`.
-3. C'est tout : chaque nouveau thread clone O2 et charge son `CLAUDE.md`, ses règles, ses
+3. C'est tout : chaque nouveau thread clone O2 et charge son `CLAUDE.md`, ses
    skills et ses agents, à côté du repo sur lequel tu travailles.
 
 À savoir : dans un thread de Projet, **les hooks et les settings d'O2 ne s'exécutent pas**, ni
 ceux du repo, ni ceux installés au niveau utilisateur par le script de setup cloud. Les outils
 d'un thread y sont exécutés par un serveur (`claude mcp serve`) qui n'applique pas les settings.
-Garde donc O2 dans les repos du Projet : c'est ce qui charge son CLAUDE.md, ses règles, ses skills
-et ses agents.
+Garde donc O2 dans les repos du Projet : c'est ce qui charge son CLAUDE.md, ses skills et ses agents.
 
 ### Mode B : installer le plugin
 
@@ -105,7 +104,7 @@ Les hooks ont besoin de `jq` pour être rapides ; sans `jq`, ils utilisent un an
 et continuent de protéger (le hook de démarrage le signale).
 
 Un plugin ne peut pas fournir de CLAUDE.md : O2 contourne ça avec un hook `SessionStart` qui
-injecte le CLAUDE.md et les règles au démarrage. Les skills apparaissent préfixés : `/o2:handoff`.
+injecte le CLAUDE.md au démarrage. Les skills apparaissent préfixés : `/o2:handoff`.
 
 ### Mode C : installation locale
 
@@ -125,7 +124,7 @@ Il peut aussi servir de **script de setup d'un environnement cloud**
 (claude.ai/code > environnement > Setup script) :
 
 ```bash
-rm -rf /tmp/o2 && git clone --depth 1 --branch v1.7.3 https://github.com/OrchidiumProd/OrchidiumOptimized /tmp/o2 && /tmp/o2/install.sh || echo "O2: setup failed, continuing without it"
+rm -rf /tmp/o2 && git clone --depth 1 --branch v1.8.0 https://github.com/OrchidiumProd/OrchidiumOptimized /tmp/o2 && /tmp/o2/install.sh || echo "O2: setup failed, continuing without it"
 ```
 
 La fin de la ligne (`|| echo …`) évite qu'un échec (tag absent, réseau) bloque le démarrage.
@@ -134,7 +133,7 @@ apporte les skills et agents d'O2 à un Projet qui n'a pas O2 dans ses repos n'e
 vérifié : lance `self-check` dans un tel thread pour le savoir. Son CLAUDE.md, lui, n'y est
 probablement pas chargé : dans un thread où le setup avait installé O2, seul celui du repo O2 l'était.
 
-Cette ligne installe une version figée (le tag `v1.7.3`), pas le dernier état de `main` : une
+Cette ligne installe une version figée (le tag `v1.8.0`), pas le dernier état de `main` : une
 modification d'O2 n'atteint tes threads que quand tu changes ce numéro. Les nouveautés de
 chaque version sont dans le [CHANGELOG](CHANGELOG.md).
 
@@ -142,7 +141,7 @@ chaque version sont dans le [CHANGELOG](CHANGELOG.md).
 
 | Commande | Ce que tu dois voir |
 | --- | --- |
-| `/context` | Le CLAUDE.md d'O2 et les 3 règles sous « Memory files » |
+| `/context` | Le CLAUDE.md d'O2 sous « Memory files » |
 | `/skills` | `clarify`, `write-plan`, `handoff`… |
 | `/agents` | `scout`, `reviewer`, `test-runner`… |
 | `/hooks` | Les hooks O2 (modes B et C, hors thread de Projet) |
@@ -218,7 +217,7 @@ Exemple de session complète, en prompts :
 2. « Ok, fais le plan. » → `write-plan` écrit `docs/plans/2026-12-10-export-csv.md`.
 3. `/clear`, puis `/execute-plan docs/plans/2026-12-10-export-csv.md` → Claude avance étape par
    étape, en lançant des `implementer` en parallèle pour les étapes indépendantes, et coche le plan.
-4. Claude termine avec `prove-done` : commandes lancées, résultats, ce qui n'a pas pu être vérifié.
+4. Claude termine avec les preuves (`prove-done`) : commandes lancées, résultats, ce qui n'a pas pu être vérifié.
 5. « Fais relire par le reviewer » puis `/finish-branch`.
 6. Tu dois t'arrêter en plein milieu ? `/handoff`, puis plus tard dans une nouvelle session :
    « on reprend » → `pickup`.
@@ -242,12 +241,12 @@ bon moment.
 | `execute-plan` | Exécuter un plan étape par étape, en déléguant le parallélisable | Manuel | `/execute-plan docs/plans/x.md` |
 | `tdd` | Cycle test rouge → vert → refactor | Auto | « Corrige ce bug, test d'abord » |
 | `root-cause` | Débogage méthodique : reproduire, isoler, prouver | Auto | « Ce test échoue de temps en temps » |
-| `prove-done` | Ne dire « fini » qu'avec des preuves | Auto | (se déclenche avant de conclure) |
+| `prove-done` | Ne dire « fini » qu'avec des preuves | Auto | « Vérifie que c'est vraiment fini » |
 | `finish-branch` | Vérifier, commiter, rédiger la PR, nettoyer | Manuel | `/finish-branch main` |
 | `handoff` | Écrire `HANDOFF.md` pour reprendre plus tard | Auto | `/handoff`, ou « on s'arrête là pour aujourd'hui » |
 | `pickup` | Reprendre depuis `HANDOFF.md`, la mémoire et git | Auto | « On reprend où on en était » |
 | `remember` | Enregistrer un apprentissage durable dans `.claude/memory/` | Auto | « Retiens qu'on utilise pnpm » |
-| `self-check` | Vérifier ce qui est vraiment chargé (règles, skills, agents, hooks) et ce qui manque | Auto | « Est-ce qu'O2 est bien actif ? » |
+| `self-check` | Vérifier ce qui est vraiment chargé (CLAUDE.md, skills, agents, hooks) et ce qui manque | Auto | « Est-ce qu'O2 est bien actif ? » |
 | `o2-review` | Rassembler les retours sur O2 (issues `o2-feedback` du repo O2) et en tirer une liste triée de correctifs pour O2, chacun avec son test | Manuel | `/o2-review` |
 | `context-audit` | Mesurer ce que coûte la config et proposer des coupes ; créer un CLAUDE.md projet | Manuel | `/context-audit` ou `/context-audit init` |
 
@@ -273,7 +272,7 @@ Tu peux les appeler explicitement : « demande au scout où on gère l'authentif
 
 | Hook | Quand | Ce qu'il fait |
 | --- | --- | --- |
-| `session-context` | Démarrage, reprise, après `/clear` et compaction | Donne à Claude branche, fichiers modifiés, présence d'un `HANDOFF.md`, index mémoire, pour le repo de départ ou, si la session démarre dans un dossier parent, pour chaque repo qu'il contient (et, en mode plugin, le CLAUDE.md d'O2) |
+| `session-context` | Démarrage, reprise, après `/clear` et compaction | Signale à Claude un `HANDOFF.md` et l'index mémoire du repo ; se tait s'il n'y en a pas, car Claude Code donne déjà la branche et l'état git. Si la session démarre dans un dossier parent, donne aussi la branche et l'état de chaque repo qu'il contient (et, en mode plugin, le CLAUDE.md d'O2) |
 | `compact-guide` | Avant une compaction | Dit quoi garder dans le résumé : objectif, décisions, fichiers, commandes, prochaines étapes |
 | `guard-bash` | Avant chaque commande shell (Bash et PowerShell) | Bloque une suppression récursive de `/`, `~`, `$HOME`, du dossier courant, de `..`, `../..`, `*` ou d'un dossier système (même au milieu d'autres cibles, écrits `/./`, `$PWD` ou en chemin complet), le force-push ou la suppression de main/master (y compris `HEAD` depuis main), et la lecture, la copie ou l'envoi de secrets via le shell (`cat`, `grep`, `sed`, `cp .env`, `scp`, `docker cp`, `$(<.env)`…), y compris derrière `bash -c` ou `-lc`, `powershell -Command`, `cmd /c`, `eval`, `sudo -u`, `env`, `xargs`, `timeout`, `\rm`, `( … )`, `$( … )`, `if … then`, `for … do` ou `find -exec` pour les secrets ; demande confirmation pour `git reset --hard`, `git clean -f`, `branch -D`, `checkout -- .`, `restore .`, `checkout -f`, `switch --discard-changes`, un `find . -delete` sans filtre, `rm -rf .git`, `rm -rf ~/.claude`, une recherche récursive (`grep -r`, `rg --hidden`) sur un dossier qui contient un fichier secret, tout force-push, l'ajout d'un fichier secret à git (`git add .env`, ou `git add -A` s'il n'est pas ignoré), un script téléchargé exécuté sans être lu (`curl … \| sh`, `bash <(curl …)`, `irm … \| iex`), et des suppressions définitives (`gh repo delete`, `gh api -X DELETE`, `kubectl delete`, `terraform destroy`, `docker volume rm`, `docker system prune`, `dropdb`, `mkfs`, `dd` vers un disque). C'est un filet de sécurité contre les erreurs, pas une barrière contre un contournement délibéré : les globs (`cat .e*`), les variables (`f=.env; cat $f`), les substitutions et le code d'autres langages (`python3 -c 'open(".env")'`) ne sont pas analysés, et les secrets en variables d'environnement (`env`, `printenv`) ne sont pas protégés. Le texte entre guillemets (message de commit, motif de `grep`) n'est pas pris pour un fichier ni pour une commande, même sur plusieurs lignes ; un heredoc non plus, sauf si la commande lance aussi un shell (`bash <<EOF`, `bash x.sh`) et sauf ses `$( … )`, qui s'exécutent. Si le garde-fou échoue ou dépasse 10 s, la commande est bloquée (`onFailure`, Claude Code v2.1.295 ou plus) |
 | `guard-secrets` | Avant lecture, écriture ou recherche (outil Grep) dans un fichier, notebooks compris | Bloque `.env`, `*.pem`, `*.key`, clés SSH privées, credentials (dont `~/.git-credentials`, le jeton de Claude Code, gcloud et les comptes de service) ; `.env.example` et les clés publiques `.pub` restent lisibles |
@@ -370,7 +369,7 @@ ciblé (`researcher`, `implementer`, `doc-writer`), le modèle de la session pou
 
 Un bon brief de sous-agent contient : l'objectif, ce qui est déjà connu ou écarté, les fichiers
 exacts, les limites de périmètre et le format de réponse attendu (court et structuré). C'est ce
-que la règle `subagents.md` demande à Claude.
+que le CLAUDE.md demande à Claude.
 
 ## 9. Les commandes intégrées à connaître
 

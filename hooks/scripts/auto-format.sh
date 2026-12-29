@@ -5,7 +5,7 @@
 set -u
 . "${BASH_SOURCE[0]%/*}/lib.sh"
 input="$(cat)"
-file="$(json_field "$input" file_path)"
+json_field "$input" file_path; file="$FIELD"
 { [ -z "$file" ] || [ ! -f "$file" ]; } && exit 0
 root="${CLAUDE_PROJECT_DIR:-$PWD}"
 cd "$root" 2>/dev/null || exit 0

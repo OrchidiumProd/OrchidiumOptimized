@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Write HANDOFF.md capturing the state of the current task, so work can resume after /clear, compaction, or in a new session. Use at a task boundary, before a long autonomous run, or when the user pauses or asks to save progress.
+description: Save the state of the current task to HANDOFF.md. Use when the user pauses, stops for the day or asks to save progress, or before clearing a long session.
 argument-hint: "[focus]"
 ---
 

@@ -3,6 +3,26 @@
 Les versions d'O2. Chaque version publiée a un tag `vX.Y.Z` sur `main`, que le script de setup
 cloud clone (voir le README, mode C).
 
+## [1.8.0] - 2026-12-29
+
+Version allégée d'après les benchmarks (voir [docs/benchmark.md](docs/benchmark.md)) : O2 coûtait 20 à
+40 % de plus que Claude par défaut, surtout à cause du texte chargé au démarrage et des hooks.
+
+- CLAUDE.md réécrit en 29 lignes, et les trois règles de `.claude/rules/` y sont fondues : 2 000
+  caractères toujours chargés au lieu de 6 700. La consigne de vérification est gardée et précisée :
+  ajouter un test et le voir échouer sans la correction.
+- Descriptions des skills et agents raccourcies de près de moitié. Celles de `tdd`, `root-cause` et
+  `prove-done`, qui ne se déclenchaient pas aux évaluations, disent maintenant quelles demandes les
+  concernent. Les demandes d'évaluation de `root-cause` et `prove-done` contiennent leur code.
+- `write-plan` n'est plus demandé dès trois étapes, seulement pour un travail trop gros pour une
+  session. `prove-done`, `execute-plan` et `finish-branch` ne relancent plus un contrôle déjà passé.
+- Hooks plus rapides : la plupart des commandes et des lectures sont validées par bash seul, sans
+  lancer `jq`, `sed` ni `awk`. Les décisions du garde-fou ne changent pas.
+- `session-context` ne répète plus la branche et l'état git, que Claude Code donne déjà. Il ne parle
+  que s'il y a un `HANDOFF.md`, une mémoire ou plusieurs repos.
+- macOS (bash 3.2) : `rm -rf //` et `rm -rf /./` passaient le garde-fou, ils sont bloqués.
+- `tests/consistency.sh` impose un plafond au texte toujours chargé.
+
 ## [1.7.3] - 2026-12-29
 
 Premiers essais sur un vrai Windows :

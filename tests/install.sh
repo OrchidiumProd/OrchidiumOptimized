@@ -22,7 +22,7 @@ HOME="$H" "$ROOT/install.sh" >/dev/null 2>&1; ok "second install exits 0" '[ $? 
 ok "user CLAUDE.md content kept" 'grep -q "^# My rules$" "$C/CLAUDE.md"'
 ok "one O2 block" '[ "$(grep -c "O2:start" "$C/CLAUDE.md")" -eq 1 ]'
 ok "imports use ~ path" 'grep -q "^@~/.claude/o2/CLAUDE.md$" "$C/CLAUDE.md"'
-ok "no blank-line growth" '[ "$(wc -l < "$C/CLAUDE.md")" -eq 8 ]'
+ok "no blank-line growth" '[ "$(wc -l < "$C/CLAUDE.md")" -eq 5 ]'
 ok "user Stop hook kept" '[ "$(jq "[.hooks.Stop[].hooks[] | select(.command == \"/opt/foo/o2/x.sh\")] | length" "$C/settings.json")" -eq 1 ]'
 ok "O2 hooks not duplicated" '[ "$(jq "[.hooks.PreToolUse[]] | length" "$C/settings.json")" -eq 2 ]'
 ok "existing skill with same name kept" '[ ! -f "$C/skills/clarify/.o2" ]'

@@ -6,7 +6,7 @@
 #   ./install.sh --dry-run    show what would happen
 #
 # Also usable as a cloud environment setup script:
-#   rm -rf /tmp/o2 && git clone --depth 1 --branch v1.7.3 https://github.com/OrchidiumProd/OrchidiumOptimized /tmp/o2 && /tmp/o2/install.sh || echo "O2: setup failed, continuing without it"
+#   rm -rf /tmp/o2 && git clone --depth 1 --branch v1.8.0 https://github.com/OrchidiumProd/OrchidiumOptimized /tmp/o2 && /tmp/o2/install.sh || echo "O2: setup failed, continuing without it"
 #
 # What it does (idempotent, backs up what it changes to ~/.claude/o2-backup-<date>/):
 #   1. copies the repo to ~/.claude/o2
@@ -145,9 +145,6 @@ fi
 # 2. CLAUDE.md import block
 block="$MARK_START
 @${REF// /\\ }/CLAUDE.md
-@${REF// /\\ }/.claude/rules/context-and-tokens.md
-@${REF// /\\ }/.claude/rules/subagents.md
-@${REF// /\\ }/.claude/rules/memory.md
 $MARK_END"
 if [ -f "$CLAUDE_DIR/CLAUDE.md" ]; then
   backup "$CLAUDE_DIR/CLAUDE.md"

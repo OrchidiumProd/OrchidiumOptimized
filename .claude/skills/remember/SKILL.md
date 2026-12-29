@@ -1,6 +1,6 @@
 ---
 name: remember
-description: Save a durable learning to the project's versioned memory (.claude/memory/). Use when the user says remember, note that, from now on, or corrects the same thing twice, or when a non-obvious fact about the project is discovered.
+description: Save a lasting fact or preference to the project's memory. Use when the user says remember, note that or from now on, or repeats a correction.
 argument-hint: "[what to remember]"
 ---
 
