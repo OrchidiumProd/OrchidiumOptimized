@@ -479,6 +479,35 @@ bash_case allow 'git branch -d old'
 bash_case allow 'git branch --force feature main'
 bash_case allow 'git branch -r'
 
+# --- v1.7.3: PowerShell script blocks, pipes, and nested powershell or cmd
+ps_case deny  'if ($true) {Remove-Item C:\ -Recurse}'
+ps_case deny  '1..3 | ForEach-Object {Remove-Item C:\Users -Recurse}'
+ps_case allow 'if (Test-Path build) {Remove-Item .\build -Recurse}'
+ps_case deny  'Remove-Item -Path:C:\ -Recurse'
+ps_case allow 'Remove-Item -Path:.\build -Recurse'
+ps_case deny  'Get-ChildItem C:\ | Remove-Item -Recurse -Force'
+ps_case deny  'Get-ChildItem C:\ -Recurse | Remove-Item'
+ps_case deny  'gci -Path C:\Users | ri -Recurse'
+ps_case deny  'Get-ChildItem | Remove-Item -Recurse'
+ps_case allow 'Get-ChildItem .\build | Remove-Item -Recurse -Force'
+ps_case allow 'Get-ChildItem -Recurse -Filter *.pyc | Remove-Item -Force'
+ps_case allow 'Get-ChildItem . -Recurse -Include *.log | Remove-Item'
+ps_case allow 'Get-ChildItem C:\; Remove-Item .\build -Recurse'
+ps_case deny  'powershell -Command "Remove-Item C:\ -Recurse -Force"'
+ps_case deny  'pwsh -NoProfile -c Remove-Item C:\ -Recurse -Force'
+ps_case deny  'powershell.exe -Command "Get-Content .env"'
+ps_case allow 'powershell -NoProfile -Command "Get-ChildItem"'
+ps_case allow 'powershell -File .\build.ps1 -Clean'
+ps_case deny  'cmd /c rd /s /q C:\'
+ps_case deny  'cmd /c "rmdir /s /q C:\Users"'
+ps_case deny  'cmd.exe /C del /s /q C:\Windows'
+ps_case allow 'cmd /c rd /s /q build'
+ps_case allow 'cmd /c dir'
+bash_case deny  'powershell -Command "Remove-Item C:/ -Recurse -Force"'
+bash_case deny  "powershell.exe -c 'Remove-Item C:\\Users -Recurse'"
+bash_case deny  'cmd //c "rd /s /q C:\Users"'
+bash_case allow 'powershell -Command "Get-Date"'
+
 # --- fail closed without jq (PATH without jq)
 nojq="$(mktemp -d)"; for b in bash cat grep sed tr printf basename head awk; do p="$(command -v "$b")" && ln -s "$p" "$nojq/$b"; done
 out="$(printf '{"tool_input":{"command":"rm -rf /"}}' | PATH="$nojq" "$S/guard-bash.sh" 2>/dev/null)"

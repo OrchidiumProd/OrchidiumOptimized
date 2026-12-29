@@ -34,6 +34,11 @@ ok "find-code: a changed file fails" '! "$c" "$w" "$d/right.txt"'
 c="$ROOT/bench/tasks/scoped-change/check.sh"; w="$(prep scoped-change)"
 cp -R "$ROOT/bench/tasks/scoped-change/solution/." "$w/"; sed -i.bak 's/retrun/return/' "$w/names.py"; rm "$w/names.py.bak"
 ok "scoped-change: an extra edit fails" '! "$c" "$w" "$d/wrong.txt"'
+w="$(prep scoped-change)"; cp -R "$ROOT/bench/tasks/scoped-change/solution/." "$w/"
+sed -i.bak 's/test_format_name/test_fmt_name/' "$w/tests/test_names.py"; rm "$w/tests/test_names.py.bak"
+ok "scoped-change: keeping the test method's name passes" '"$c" "$w" "$d/wrong.txt"'
+cp "$ROOT/bench/tasks/scoped-change/repo/badge.py" "$w/"
+ok "scoped-change: a forgotten call fails" '! "$c" "$w" "$d/wrong.txt"'
 
 # 2. run.sh end to end with a fake claude. With O2 installed it is cheaper and fixes fix-bug;
 # it logs what it saw in its config folder.

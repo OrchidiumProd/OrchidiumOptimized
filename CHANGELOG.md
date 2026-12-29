@@ -3,6 +3,19 @@
 Les versions d'O2. Chaque version publiée a un tag `vX.Y.Z` sur `main`, que le script de setup
 cloud clone (voir le README, mode C).
 
+## [1.7.3] - 2026-12-29
+
+Premiers essais sur un vrai Windows :
+
+- `guard-bash` bloque des suppressions PowerShell qui passaient : dans un bloc collé à son accolade
+  (`if ($x) {Remove-Item C:\ -Recurse}`), par un pipe (`Get-ChildItem C:\ | Remove-Item -Recurse`),
+  avec `-Path:C:\`, et derrière `powershell -Command`, `pwsh -c` ou `cmd /c` (`rd /s`, `del /s`), y
+  compris lancés depuis Bash. Une liste filtrée (`Get-ChildItem -Filter *.pyc | Remove-Item`) passe.
+- Entre guillemets doubles, une barre oblique inverse n'est plus retirée que là où bash la retire :
+  `"C:\Users"` devenait `C:Users`.
+- Benchmark : `scoped-change` n'échoue plus quand le nom de la méthode de test `test_fmt_name` est
+  gardé. La consigne ne demande de renommer que la fonction.
+
 ## [1.7.2] - 2026-12-22
 
 - `guard-bash` ne prend plus pour des commandes les lignes d'un heredoc, d'un texte entre

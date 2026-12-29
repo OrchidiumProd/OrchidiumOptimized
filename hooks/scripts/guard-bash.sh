@@ -25,6 +25,8 @@ ask_reason=""
 # Set by check_segment for check_command: the program it found, whether that program runs the
 # script it gets on stdin, and whether it runs the text of the substitution that follows.
 SEG_PROG=""; SEG_RUNS_STDIN=""; SEG_RUNS_NEXT=""
+# PowerShell: what the segment before a pipe lists (Get-ChildItem C:\ | Remove-Item), as rm arguments.
+LISTED=()
 
 # norm_target <path>: canonical form for comparison with DANGER_TARGETS.
 norm_target() {
@@ -67,6 +69,9 @@ check_rm() { # args after rm
   local recursive="" a n
   local targets=()
   for a in "$@"; do
+    if [ -n "$POWERSHELL" ]; then
+      case "$a" in /[sS]) recursive=1; continue ;; -*[pP]ath:?*) a="${a#*:}" ;; esac # cmd's rd /s, -Path:C:\
+    fi
     case "$a" in
       --recursive|-r|-R) recursive=1 ;;
       --*) ;;
@@ -264,6 +269,33 @@ powershell_prog() {
   esac
 }
 
+# list_targets <args>: sets LISTED from the arguments of Get-ChildItem or Get-Item. A filtered
+# listing counts as a deliberate choice of files, like find with -name.
+list_targets() {
+  local a skip="" recursive="" paths=()
+  LISTED=()
+  for a in "$@"; do
+    [ -n "$skip" ] && { skip=""; continue; }
+    to_lower "$a"
+    case "$LOWERED" in
+      -fi*|-i*|-e|-ex*) return 0 ;; # -Filter, -File, -Include, -Exclude
+      -r*|-s|/s) recursive="-r" ;;
+      -*path:?*) paths+=("${a#*:}") ;;
+      -depth|-erroraction|-ea) skip=1 ;;
+      -*) ;;
+      *) paths+=("$a") ;;
+    esac
+  done
+  [ ${#paths[@]} -eq 0 ] && paths=(.)
+  LISTED=(${recursive:+"$recursive"} "${paths[@]}")
+}
+
+# check_powershell_text <command>: checks the text given to powershell -Command or cmd /c.
+check_powershell_text() {
+  local outer="$POWERSHELL" text="${1//\\//}"
+  POWERSHELL=1; check_command "$text"; POWERSHELL="$outer"
+}
+
 # wrapper_value_opts <wrapper>: its short options that take a separate value.
 wrapper_value_opts() {
   case "$1" in
@@ -372,7 +404,7 @@ check_secret_args() { # prog, args: deny if a secret file is read, copied, sourc
 # st is the stack of what is open: N top level, P parenthesis, B backtick, S D A quotes ('' "" $\047),
 # H heredoc body.
 split_command() {
-  printf '%s\n' "$1" | sed -E 's/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/$\1/g' | awk -v loose="$POWERSHELL" '
+  printf '%s\n' "$1" | sed -E 's/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/$\1/g' | awk -v loose="$POWERSHELL" -v ps="$POWERSHELL" '
     function heredoc(rest,   d) { # queues the heredoc that starts rest; returns the length of <<EOF
       if (!match(rest, /^<<-?[ \t]*(\\?[A-Za-z_][A-Za-z0-9_.-]*|\047[^\047]+\047|"[^"]+")/)) return 0
       d = substr(rest, 1, RLENGTH); tabs[++last] = (d ~ /^<<-/); sub(/^<<-?[ \t]*/, "", d)
@@ -412,6 +444,7 @@ split_command() {
         if (c == "(") { st[++t] = "P"; out = out "\n\003"; continue }
         if (c == ")") { if (s == "P") t--; out = out "\n"; continue }
         if (c == ";" || c == "&" || c == "|") { out = out "\n"; continue }
+        if (ps && ((c == "{" && p != "$") || c == "}")) { out = out "\n"; continue } # a script block needs no spaces
         if ((c == "{" || c == "}") && (p ~ /[ \t;]/) && (nx ~ /[ \t;]/)) { out = out "\n"; continue }
         out = out c
       }
@@ -446,6 +479,7 @@ check_command() {
     # an "s" line: the words of the segment before it are complete
     if [ ${#words[@]} -gt 0 ]; then
       SEG_PROG=""; SEG_RUNS_STDIN=""; SEG_RUNS_NEXT=""
+      [ "$link" = "pipe" ] || LISTED=()
       check_segment "${words[@]}"
       if { [ -n "$download" ] && [ -n "$SEG_RUNS_STDIN" ]; } || { [ "$link" = "sub" ] && [ -n "$prev_runs" ] && is_download "$SEG_PROG"; }; then
         ask_reason="O2 guard: this runs a downloaded script without reading it. Download it to a file and read it first, or confirm."
@@ -473,11 +507,11 @@ split_words() {
       print "s" mark
       n = length(line); w = ""; inw = 0; sq = 0; dq = 0
       for (i = 1; i <= n; i++) {
-        c = substr(line, i, 1)
+        c = substr(line, i, 1); nx = substr(line, i + 1, 1)
         if (sq) { if (c == "\047") sq = 0; else w = w c; continue }
         if (dq) {
           if (c == "\"") dq = 0
-          else if (c == "\\" && i < n) { i++; w = w substr(line, i, 1) }
+          else if (c == "\\" && nx ~ /[$`"\\]/) { i++; w = w substr(line, i, 1) }
           else w = w c
           continue
         }
@@ -529,7 +563,8 @@ check_segment() { # the words of one simple command
   local prog="${words[0]##*/}"
   if [ -n "$POWERSHELL" ]; then
     powershell_prog "$prog"; prog="$PS_PROG"
-    [ "$prog" = "rm" ] && { check_rm "${words[@]:1}"; return; }
+    [ "$prog" = "rm" ] && { check_rm "${words[@]:1}" ${LISTED[@]+"${LISTED[@]}"}; return; }
+    case "$LOWERED" in get-childitem|gci|dir|ls|get-item|gi) list_targets "${words[@]:1}" ;; *) LISTED=() ;; esac
   fi
   SEG_PROG="$prog"
   check_destructive "$prog" "${words[@]:1}"
@@ -543,6 +578,15 @@ check_segment() { # the words of one simple command
           [ $i -lt ${#words[@]} ] && check_command "${words[$i]}"
           note_runs "$prog" "${words[@]:1}"; return
         fi
+      done ;;
+    powershell|powershell.exe|pwsh|pwsh.exe|cmd|cmd.exe)
+      local j
+      for ((j=1; j<${#words[@]}; j++)); do
+        to_lower "${words[$j]}"
+        case "$prog:$LOWERED" in
+          cmd*:/c|cmd*:/k|cmd*://c|cmd*://k|p*:-c|p*:-co*) check_powershell_text "${words[*]:$((j+1))}"; return ;;
+          p*:-f|p*:-fi*) break ;;
+        esac
       done ;;
     eval) check_command "${words[*]:1}"; note_runs eval; return ;;
     rm) check_rm "${words[@]:1}" ;;
